@@ -415,5 +415,18 @@
     <string name="tomtom_rejected">TomTom did not accept this key, or could not be reached.</string>
     <string name="choose_route_footer_tomtom">Motorcycle routes from OpenStreetMap (Valhalla) · live traffic from TomTom</string>
     <string name="privacy_weather_traffic">Rain radar: a few points along your route are sent to Buienradar to get the rain forecast for when you get there.</string>
-    <string name="privacy_tomtom">Live traffic: the whole route, including start and end, is sent to TomTom with your API key.</string>
+    <string name="privacy_tomtom">TomTom: your search text and nearby location, and the whole route including start and end, are sent to TomTom with your API key for search, petrol stations and live traffic.</string>
+    <string name="fuel">Fuel</string>
+    <string name="fuel_along_route">Petrol stations along the route</string>
+    <string name="fuel_footer">From TomTom, at most a 10-minute detour. Tap a station to ride via it to your destination.</string>
+    <string name="fuel_searching">Finding petrol stations…</string>
+    <string name="fuel_none">No petrol stations found along the route</string>
+    <string name="fuel_failed">Could not search for petrol stations; try again later</string>
+    <string name="fuel_station_detail">%1$s ahead · %2$d min detour</string>
+    <string name="fuel_hide">Hide petrol stations</string>
+    <string name="fuel_stop_at">Stop at %1$s</string>
+    <string name="fuel_stop_planned">Then on to your destination</string>
+    <string name="fuel_stop_reached">Reached; on to your destination</string>
+    <string name="fuel_remove_stop">Remove stop</string>
+    <string name="fuel_stop_arrival">You have reached %1$s. Afterwards, continue to your destination.</string>
 </resources>

@@ -21,6 +21,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import top.maler.motogps.gateway.Gpx
 import top.maler.motogps.gateway.RainForecast
+import top.maler.motogps.gateway.FuelStop
+import top.maler.motogps.nav.StopoverRouteProvider
+import top.maler.motogps.nav.NavigationRouteProviding
+import top.maler.motogps.model.RoutePlan
 import top.maler.motogps.gateway.TomTomTraffic
 import top.maler.motogps.gateway.TrafficKeys
 import top.maler.motogps.gateway.RainLevel
@@ -418,6 +422,9 @@ class AppModel(private val context: Context) {
         if (selectedPlace?.name != query) {
             selectedPlace = null
             gpxRoute = null
+        stopover = null
+        stopReached = false
+        fuelStops = emptyList()
             clearRoutePreviewState()
         }
         schedulePlaceSearch(query, delayMs = 480)
@@ -436,6 +443,9 @@ class AppModel(private val context: Context) {
         placeSearchFailure = null
         navigationFailure = null
         gpxRoute = null
+        stopover = null
+        stopReached = false
+        fuelStops = emptyList()
         selectedPlace = place
         destinationQuery = place.name
         placeResults = emptyList()
@@ -449,6 +459,9 @@ class AppModel(private val context: Context) {
         destinationQuery = ""
         selectedPlace = null
         gpxRoute = null
+        stopover = null
+        stopReached = false
+        fuelStops = emptyList()
         placeResults = emptyList()
         isSearchingPlaces = false
         placeSearchFailure = null
@@ -670,6 +683,110 @@ class AppModel(private val context: Context) {
         }
     }
 
+    // ------------------------------------------------------------- fuel stops
+
+    var fuelStops by mutableStateOf<List<FuelStop>>(emptyList())
+        private set
+    var isSearchingFuel by mutableStateOf(false)
+        private set
+    var fuelFailure by mutableStateOf<String?>(null)
+        private set
+    /** The planned petrol stop, if any. */
+    var stopover by mutableStateOf<StopoverRouteProvider?>(null)
+        private set
+    private var fuelJob: Job? = null
+    /** Compose-visible copy of [StopoverRouteProvider.reached]. */
+    var stopReached by mutableStateOf(false)
+        private set
+
+    val canSearchFuel: Boolean get() = hasLiveTraffic && !isDemoActive
+
+    fun searchFuel() {
+        val client = gatewayClient as? DirectOsmClient ?: return
+        val plan = (if (isNavigationActive) runtime?.activePlan else selectedRoutePreview?.route) ?: return
+        val from = if (isNavigationActive) navigation.routeProgressM else 0.0
+        fuelJob?.cancel()
+        isSearchingFuel = true
+        fuelFailure = null
+        fuelJob = scope.launch {
+            try {
+                fuelStops = client.fuelAlong(plan, from)
+                if (fuelStops.isEmpty()) fuelFailure = str(R.string.fuel_none)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                fuelStops = emptyList()
+                fuelFailure = str(R.string.fuel_failed)
+            } finally {
+                isSearchingFuel = false
+            }
+        }
+    }
+
+    /** Rides via [stop], then on to the destination; works before and during a ride. */
+    fun addFuelStop(stop: FuelStop) {
+        val client = gatewayClient as? DirectOsmClient ?: return
+        val place = selectedPlace ?: return
+        val provider = StopoverRouteProvider(
+            client, stop.location, stop.name, baseRouteProvider(client),
+            arrivalNote = str(R.string.fuel_stop_arrival, stop.name),
+        ) { routeAvoidance }
+        fuelStops = emptyList()
+        if (!isNavigationActive) {
+            stopover = provider
+            planRoutePreview()
+            return
+        }
+        val origin = navigation.takeIf { it.hasUsableFix }
+            ?.let { WGS84Point(longitudeDeg = it.positionLongitudeDeg, latitudeDeg = it.positionLatitudeDeg) }
+            ?: searchLocation.latestPoint ?: return
+        isSearchingFuel = true
+        scope.launch {
+            try {
+                val plan = provider.plan(RouteRequest(requestId = 1, origin = origin, destination = place.location, avoid = routeAvoidance))
+                if (!isNavigationActive) return@launch
+                stopover = provider
+                isNavigationActive = launchRuntime(client, place, plan, origin, provider)
+                if (!isNavigationActive) NavigationForegroundService.stop(context)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                fuelFailure = str(R.string.fuel_failed)
+            } finally {
+                isSearchingFuel = false
+            }
+        }
+    }
+
+    /** Drops the planned stop and routes straight to the destination again. */
+    fun removeFuelStop() {
+        val client = gatewayClient ?: return
+        stopover = null
+        if (!isNavigationActive) {
+            planRoutePreview()
+            return
+        }
+        val place = selectedPlace ?: return
+        val origin = navigation.takeIf { it.hasUsableFix }
+            ?.let { WGS84Point(longitudeDeg = it.positionLongitudeDeg, latitudeDeg = it.positionLatitudeDeg) } ?: return
+        scope.launch {
+            val live = baseRouteProvider(client)
+            val plan = runCatching {
+                live.route(RouteRequest(requestId = 1, origin = origin, destination = place.location, isReroute = true, avoid = routeAvoidance)).route
+            }.getOrNull() ?: return@launch
+            if (!isNavigationActive) return@launch
+            isNavigationActive = launchRuntime(client, place, plan, origin, live)
+            if (!isNavigationActive) NavigationForegroundService.stop(context)
+        }
+    }
+
+    fun dismissFuelStops() {
+        fuelJob?.cancel()
+        fuelStops = emptyList()
+        fuelFailure = null
+        isSearchingFuel = false
+    }
+
     fun clearRecentPlaces() {
         recentPlaces = emptyList()
         preferences.remove(RECENT_PLACES_KEY)
@@ -765,7 +882,9 @@ class AppModel(private val context: Context) {
         val generation = routePreviewGeneration
         routePreviewJob = scope.launch {
             try {
-                val routes = gpxRoute?.let { listOf(it.plan(origin)) } ?: client.routeOptions(request)
+                val routes = stopover?.let { listOf(it.plan(request)) }
+                    ?: gpxRoute?.let { listOf(it.plan(origin)) }
+                    ?: client.routeOptions(request)
                 val current = selectedPlace
                 if (current == null || placeIdentity(current) != placeIdentity) return@launch
                 val candidates = routes.mapIndexed { index, route -> RoutePreviewCandidate(index, route) }
@@ -846,11 +965,33 @@ class AppModel(private val context: Context) {
         routePreviewJob?.cancel()
         routePreviewJob = null
         surroundingMap.reset()
+        val live = stopover ?: baseRouteProvider(client)
+        val started = launchRuntime(client, place, preview.route, origin, live)
+        isNavigationActive = started
+        if (started) {
+            if (voiceGuidance) speaker() // Text-to-speech takes a moment to start.
+            NavigationForegroundService.start(context)
+        } else {
+            closeRuntime()
+        }
+    }
+
+    /** Normal routing, or the GPX ride when one is loaded. */
+    private fun baseRouteProvider(client: GatewayClient): NavigationRouteProviding =
+        gpxRoute ?: GatewayRouteProvider(client) { routeAvoidance }
+
+    private fun launchRuntime(
+        client: GatewayClient,
+        place: PlaceSearchResult,
+        firstRoute: RoutePlan,
+        origin: WGS84Point,
+        live: NavigationRouteProviding,
+    ): Boolean {
         closeRuntime()
         val runtime = SharedNavigationRuntime(
             scope = scope,
             locationSource = liveLocation,
-            routeProvider = PreviewSelectedRouteProvider(preview.route, origin, gpxRoute ?: GatewayRouteProvider(client) { routeAvoidance }),
+            routeProvider = PreviewSelectedRouteProvider(firstRoute, origin, live),
             speedLimitProvider = client::speedLimits,
         )
         bind(runtime)
@@ -858,14 +999,8 @@ class AppModel(private val context: Context) {
         isDemoActive = false
         navigationFailure = null
         val started = runtime.start(place.location, place.id.ifEmpty { null })
-        isNavigationActive = started
-        if (started) {
-            if (voiceGuidance) speaker() // Text-to-speech takes a moment to start.
-            startRainLoop()
-            NavigationForegroundService.start(context)
-        } else {
-            closeRuntime()
-        }
+        if (started) startRainLoop()
+        return started
     }
 
     fun startDemoNavigation() {
@@ -946,6 +1081,10 @@ class AppModel(private val context: Context) {
                 navigation = snapshot
                 if (snapshot.stateName == "navigating" || snapshot.stateName == "arrived") navigationFailure = null
                 bluetooth.sendNavigationSnapshot(snapshot)
+                stopover?.let { stop ->
+                    stop.observe(snapshot)
+                    if (stop.reached != stopReached) stopReached = stop.reached
+                }
                 voicePlanner.next(snapshot, runtime.activePlan)?.let { if (voiceGuidance) speaker().speak(it) }
                 if (snapshot.hasRouteView) {
                     surroundingMap.update(snapshot.routeViewOriginLatitudeDeg, snapshot.routeViewOriginLongitudeDeg)

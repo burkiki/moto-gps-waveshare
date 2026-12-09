@@ -47,6 +47,8 @@ import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.LocalGasStation
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Work
@@ -385,6 +387,7 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                     }
                 }
             }
+            fuelSection(model)
             if (model.supportsRouteAvoidance) {
                 section("avoid", header = str(R.string.route_avoid)) {
                     val avoid = model.routeAvoidance
@@ -559,6 +562,59 @@ private fun NavigationActionBar(model: AppModel) {
 
 // ------------------------------------------------------------- active ride
 
+/** Planned petrol stop, or a search for stations along the route (TomTom key needed). */
+private fun LazyListScope.fuelSection(model: AppModel) {
+    val stop = model.stopover
+    if (stop == null && !(model.canSearchFuel && (model.hasRoutePreview || model.isNavigationActive))) return
+    section("fuel", header = str(R.string.fuel), footer = if (stop == null) str(R.string.fuel_footer) else null) {
+        when {
+            stop != null -> ActionRow(
+                str(R.string.fuel_stop_at, stop.stopName),
+                Icons.Outlined.LocalGasStation,
+                subtitle = str(if (model.stopReached) R.string.fuel_stop_reached else R.string.fuel_stop_planned),
+                showChevron = false,
+                trailing = {
+                    IconButton(onClick = model::removeFuelStop) {
+                        Icon(Icons.Default.Close, contentDescription = str(R.string.fuel_remove_stop))
+                    }
+                },
+            )
+            model.isSearchingFuel -> Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(str(R.string.fuel_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            model.fuelStops.isNotEmpty() -> {
+                val progressM = if (model.isNavigationActive) model.navigation.routeProgressM else 0.0
+                model.fuelStops.take(12).forEachIndexed { index, station ->
+                    if (index > 0) SectionDivider()
+                    ActionRow(
+                        station.name,
+                        Icons.Outlined.LocalGasStation,
+                        subtitle = str(
+                            R.string.fuel_station_detail,
+                            formatDistance((station.offsetM - progressM).coerceAtLeast(0.0)),
+                            ((station.detourS + 30) / 60).coerceAtLeast(0),
+                        ) + if (station.address.isNotEmpty()) " · " + station.address else "",
+                        onClick = { model.addFuelStop(station) },
+                    )
+                }
+                SectionDivider()
+                ActionRow(str(R.string.fuel_hide), Icons.Default.Close, showChevron = false, onClick = model::dismissFuelStops)
+            }
+            else -> ActionRow(
+                str(R.string.fuel_along_route),
+                Icons.Outlined.LocalGasStation,
+                subtitle = model.fuelFailure,
+                onClick = model::searchFuel,
+            )
+        }
+    }
+}
+
 @Composable
 private fun VoiceGuidanceRow(model: AppModel) {
     Row(
@@ -650,6 +706,7 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
                 SectionDivider()
                 ActionRow(str(R.string.manage_offline_maps), Icons.Outlined.TravelExplore, onClick = actions.openMaps)
             }
+            fuelSection(model)
             if (model.isDemoActive) {
                 section("demo", footer = str(R.string.demo_road_data_footer)) {
                     ActionRow(str(R.string.demo_simulated), Icons.Default.Info, showChevron = false)

@@ -414,5 +414,18 @@
     <string name="tomtom_rejected">TomTom accepteerde deze sleutel niet of was niet bereikbaar.</string>
     <string name="choose_route_footer_tomtom">Motorroutes van OpenStreetMap (Valhalla) · live verkeer van TomTom</string>
     <string name="privacy_weather_traffic">Buienradar: een paar punten langs je route worden naar Buienradar gestuurd voor de regenverwachting op het moment dat je daar bent.</string>
-    <string name="privacy_tomtom">Live verkeer: de hele route, inclusief begin en eind, wordt met je API-sleutel naar TomTom gestuurd.</string>
+    <string name="privacy_tomtom">TomTom: je zoektekst en locatie in de buurt, en de hele route inclusief begin en eind, worden met je API-sleutel naar TomTom gestuurd voor zoeken, tankstations en live verkeer.</string>
+    <string name="fuel">Tanken</string>
+    <string name="fuel_along_route">Tankstations langs de route</string>
+    <string name="fuel_footer">Van TomTom, maximaal 10 minuten omrijden. Tik op een station om erlangs naar je bestemming te rijden.</string>
+    <string name="fuel_searching">Tankstations zoeken…</string>
+    <string name="fuel_none">Geen tankstations langs de route gevonden</string>
+    <string name="fuel_failed">Tankstations zoeken mislukt; probeer het later opnieuw</string>
+    <string name="fuel_station_detail">over %1$s · %2$d min omrijden</string>
+    <string name="fuel_hide">Tankstations verbergen</string>
+    <string name="fuel_stop_at">Stop bij %1$s</string>
+    <string name="fuel_stop_planned">Daarna door naar je bestemming</string>
+    <string name="fuel_stop_reached">Bereikt; door naar je bestemming</string>
+    <string name="fuel_remove_stop">Stop verwijderen</string>
+    <string name="fuel_stop_arrival">Je bent bij %1$s. Rij daarna door naar je bestemming.</string>
 </resources>

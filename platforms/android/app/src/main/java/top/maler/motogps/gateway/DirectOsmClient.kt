@@ -56,6 +56,7 @@ class DirectOsmClient(
     private val clock: () -> Long = System::currentTimeMillis,
     private val mapSource: ProtomapsSource = ProtomapsSource.shared,
     private val traffic: TomTomTraffic = TomTomTraffic({ TrafficKeys.tomTom }),
+    private val tomTomSearch: TomTomSearch = TomTomSearch({ TrafficKeys.tomTom }),
 ) : GatewayClient(GatewayConfiguration.BUILTIN_OSM, http) {
 
     override suspend fun route(request: RouteRequest): RouteEnvelope {
@@ -72,6 +73,9 @@ class DirectOsmClient(
             .map { plan -> async { traffic.withTraffic(plan) } }
             .map { it.await() }
     }
+
+    /** Petrol stations along [plan] ahead of [fromOffsetM]; needs a TomTom key. */
+    suspend fun fuelAlong(plan: RoutePlan, fromOffsetM: Double): List<FuelStop> = tomTomSearch.fuelAlong(plan, fromOffsetM)
 
     /** True when live traffic is added to routes (the rider entered a TomTom key). */
     val hasLiveTraffic: Boolean get() = traffic.isConfigured
@@ -168,7 +172,15 @@ class DirectOsmClient(
     override suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> = coroutineScope {
         val query = keywords.trim()
         if (query.length < 2) return@coroutineScope emptyList()
-        val photon = async { runCatchingSearch { searchPhoton(query, near) } }
+        // With the rider's TomTom key, TomTom (fast, finds businesses) replaces Photon.
+        val photon = async {
+            if (tomTomSearch.isConfigured) {
+                runCatchingSearch { tomTomSearch.places(query, near) }
+                    .recoverCatching { searchPhoton(query, near) }
+            } else {
+                runCatchingSearch { searchPhoton(query, near) }
+            }
+        }
         val addresses = async { runCatchingSearch { searchDutchAddresses(query, near) } }
         val addressResult = addresses.await()
         // The public Photon server can take 30 s; don't hold back exact register hits for it.

@@ -414,5 +414,18 @@
     <string name="tomtom_rejected">TomTom 未接受此密钥，或无法连接。</string>
     <string name="choose_route_footer_tomtom">OpenStreetMap 摩托车路线（Valhalla）· 实时路况来自 TomTom</string>
     <string name="privacy_weather_traffic">降雨雷达：路线上的若干位置会发送给 Buienradar，以获取到达时的降雨预报。</string>
-    <string name="privacy_tomtom">实时路况：整条路线（包括起终点）会连同你的 API 密钥一起发送给 TomTom。</string>
+    <string name="privacy_tomtom">TomTom：你的搜索内容和附近位置，以及整条路线（包括起终点），会连同你的 API 密钥一起发送给 TomTom，用于搜索、加油站和实时路况。</string>
+    <string name="fuel">加油</string>
+    <string name="fuel_along_route">沿途加油站</string>
+    <string name="fuel_footer">来自 TomTom，绕行不超过 10 分钟。点选一个加油站即可途经该站前往目的地。</string>
+    <string name="fuel_searching">正在查找加油站…</string>
+    <string name="fuel_none">沿途没有找到加油站</string>
+    <string name="fuel_failed">无法查找加油站，请稍后重试</string>
+    <string name="fuel_station_detail">前方 %1$s · 绕行 %2$d 分钟</string>
+    <string name="fuel_hide">隐藏加油站</string>
+    <string name="fuel_stop_at">途经 %1$s</string>
+    <string name="fuel_stop_planned">之后继续前往目的地</string>
+    <string name="fuel_stop_reached">已到达，继续前往目的地</string>
+    <string name="fuel_remove_stop">移除停靠点</string>
+    <string name="fuel_stop_arrival">已到达 %1$s。之后继续前往目的地。</string>
 </resources>
