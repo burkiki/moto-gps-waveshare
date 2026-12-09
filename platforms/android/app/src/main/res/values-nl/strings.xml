@@ -404,4 +404,15 @@
     <string name="rain_ahead">%1$s over %2$d min · over %3$s</string>
     <string name="voice_rain_now">Regen in aantocht.</string>
     <string name="voice_rain_ahead">Over ongeveer %1$d minuten regen op je route.</string>
+    <string name="live_traffic">Live verkeer (TomTom)</string>
+    <string name="tomtom_footer">Optioneel: maak gratis een account op developer.tomtom.com en kopieer je API-sleutel (2.500 gratis verzoeken per dag). Routes worden nog steeds op OpenStreetMap gepland; TomTom voegt alleen files en een aankomsttijd met verkeer toe.</string>
+    <string name="tomtom_key_placeholder">TomTom API-sleutel</string>
+    <string name="tomtom_save">Sleutel controleren en opslaan</string>
+    <string name="tomtom_remove">Sleutel verwijderen</string>
+    <string name="tomtom_checking">Sleutel wordt gecontroleerd…</string>
+    <string name="tomtom_saved">Opgeslagen. Routes tonen nu live verkeer.</string>
+    <string name="tomtom_rejected">TomTom accepteerde deze sleutel niet of was niet bereikbaar.</string>
+    <string name="choose_route_footer_tomtom">Motorroutes van OpenStreetMap (Valhalla) · live verkeer van TomTom</string>
+    <string name="privacy_weather_traffic">Buienradar: een paar punten langs je route worden naar Buienradar gestuurd voor de regenverwachting op het moment dat je daar bent.</string>
+    <string name="privacy_tomtom">Live verkeer: de hele route, inclusief begin en eind, wordt met je API-sleutel naar TomTom gestuurd.</string>
 </resources>

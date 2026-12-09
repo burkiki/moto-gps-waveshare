@@ -55,19 +55,26 @@ class DirectOsmClient(
     private val http: OkHttpClient = GatewayClient.sharedHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
     private val mapSource: ProtomapsSource = ProtomapsSource.shared,
+    private val traffic: TomTomTraffic = TomTomTraffic({ TrafficKeys.tomTom }),
 ) : GatewayClient(GatewayConfiguration.BUILTIN_OSM, http) {
 
     override suspend fun route(request: RouteRequest): RouteEnvelope {
         val routes = parseValhallaRoutes(fetchRoutes(request, alternates = 0), clock(), maximumRoutes = 1, avoid = request.avoid)
-        return RouteEnvelope(requestId = request.requestId, route = routes.first())
+        // With the rider's TomTom key, live traffic and a traffic-aware ETA are added.
+        return RouteEnvelope(requestId = request.requestId, route = traffic.withTraffic(routes.first()))
     }
 
-    override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
+    override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> = coroutineScope {
         val seen = HashSet<String>()
-        return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
+        parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
             .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
             .ifEmpty { throw GatewayException.InvalidResponse() }
+            .map { plan -> async { traffic.withTraffic(plan) } }
+            .map { it.await() }
     }
+
+    /** True when live traffic is added to routes (the rider entered a TomTom key). */
+    val hasLiveTraffic: Boolean get() = traffic.isConfigured
 
     /**
      * A navigable route that follows a GPX ride. Recorded or drawn tracks are

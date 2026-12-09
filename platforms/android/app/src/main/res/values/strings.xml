@@ -405,4 +405,15 @@
     <string name="rain_ahead">%1$s in %2$d min · %3$s ahead</string>
     <string name="voice_rain_now">Rain ahead.</string>
     <string name="voice_rain_ahead">Rain expected on your route in about %1$d minutes.</string>
+    <string name="live_traffic">Live traffic (TomTom)</string>
+    <string name="tomtom_footer">Optional: sign up for free at developer.tomtom.com and copy your API key (2,500 free requests a day). Routes are still planned on OpenStreetMap; TomTom only adds jams and a traffic-aware arrival time.</string>
+    <string name="tomtom_key_placeholder">TomTom API key</string>
+    <string name="tomtom_save">Check and save key</string>
+    <string name="tomtom_remove">Remove key</string>
+    <string name="tomtom_checking">Checking the key…</string>
+    <string name="tomtom_saved">Saved. Routes now show live traffic.</string>
+    <string name="tomtom_rejected">TomTom did not accept this key, or could not be reached.</string>
+    <string name="choose_route_footer_tomtom">Motorcycle routes from OpenStreetMap (Valhalla) · live traffic from TomTom</string>
+    <string name="privacy_weather_traffic">Rain radar: a few points along your route are sent to Buienradar to get the rain forecast for when you get there.</string>
+    <string name="privacy_tomtom">Live traffic: the whole route, including start and end, is sent to TomTom with your API key.</string>
 </resources>

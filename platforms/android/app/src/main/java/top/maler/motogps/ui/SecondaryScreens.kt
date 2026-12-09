@@ -277,6 +277,29 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
                     onClick = { save(GatewayConfiguration.BUILTIN_OSM) },
                 )
             }
+            if (model.isBuiltinRouting) {
+                section("tomtom", header = str(R.string.live_traffic), footer = model.tomTomKeyMessage ?: str(R.string.tomtom_footer)) {
+                    var key by remember { mutableStateOf(model.tomTomKey) }
+                    OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it.trim() },
+                        placeholder = { Text(str(R.string.tomtom_key_placeholder)) },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("tomtom-key-field"),
+                    )
+                    SectionDivider()
+                    ActionRow(
+                        str(if (key.isBlank()) R.string.tomtom_remove else R.string.tomtom_save),
+                        Icons.Outlined.Language,
+                        enabled = !model.isCheckingTomTomKey && key != model.tomTomKey,
+                        showChevron = false,
+                        onClick = { model.saveTomTomKey(key) },
+                    )
+                }
+            }
             section("address", header = str(R.string.gateway_address), footer = str(R.string.gateway_address_footer)) {
                 OutlinedTextField(
                     value = address,
@@ -336,12 +359,16 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
 // ------------------------------------------------------------- data use
 
 @Composable
-fun DataUseScreen(builtinRouting: Boolean, onBack: () -> Unit) {
+fun DataUseScreen(builtinRouting: Boolean, liveTraffic: Boolean = false, onBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     DetailScaffold(str(R.string.privacy_data), onBack) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             section("location", header = str(R.string.location_and_routes)) {
                 BodyText(str(if (builtinRouting) R.string.privacy_location_builtin else R.string.privacy_location_1))
+                if (builtinRouting) {
+                    SectionDivider()
+                    BodyText(str(R.string.privacy_weather_traffic) + if (liveTraffic) " " + str(R.string.privacy_tomtom) else "")
+                }
                 SectionDivider()
                 BodyText(str(R.string.privacy_location_2))
             }

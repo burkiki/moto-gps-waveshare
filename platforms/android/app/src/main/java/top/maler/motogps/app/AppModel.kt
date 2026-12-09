@@ -21,6 +21,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import top.maler.motogps.gateway.Gpx
 import top.maler.motogps.gateway.RainForecast
+import top.maler.motogps.gateway.TomTomTraffic
+import top.maler.motogps.gateway.TrafficKeys
 import top.maler.motogps.gateway.RainLevel
 import top.maler.motogps.gateway.RainOutlook
 import top.maler.motogps.gateway.GpxException
@@ -630,6 +632,44 @@ class AppModel(private val context: Context) {
 
     val rainIsWet: Boolean get() = rainOutlook?.isDry == false
 
+    // ------------------------------------------------------------- live traffic
+
+    /** The rider's own TomTom API key; empty when not set. */
+    var tomTomKey by mutableStateOf(preferences.getString(TOMTOM_KEY).orEmpty().also { TrafficKeys.tomTom = it.ifEmpty { null } })
+        private set
+    var isCheckingTomTomKey by mutableStateOf(false)
+        private set
+    var tomTomKeyMessage by mutableStateOf<String?>(null)
+        private set
+
+    val hasLiveTraffic: Boolean get() = isBuiltinRouting && tomTomKey.isNotEmpty()
+
+    fun saveTomTomKey(value: String) {
+        val key = value.trim()
+        if (key.isEmpty()) {
+            tomTomKey = ""
+            TrafficKeys.tomTom = null
+            preferences.remove(TOMTOM_KEY)
+            tomTomKeyMessage = null
+            return
+        }
+        isCheckingTomTomKey = true
+        tomTomKeyMessage = str(R.string.tomtom_checking)
+        scope.launch {
+            val ok = TomTomTraffic({ key }).test(key)
+            isCheckingTomTomKey = false
+            if (ok) {
+                tomTomKey = key
+                TrafficKeys.tomTom = key
+                preferences.putString(TOMTOM_KEY, key)
+                tomTomKeyMessage = str(R.string.tomtom_saved)
+                if (selectedPlace != null && !isNavigationActive) planRoutePreview()
+            } else {
+                tomTomKeyMessage = str(R.string.tomtom_rejected)
+            }
+        }
+    }
+
     fun clearRecentPlaces() {
         recentPlaces = emptyList()
         preferences.remove(RECENT_PLACES_KEY)
@@ -935,6 +975,7 @@ class AppModel(private val context: Context) {
         private const val VOICE_KEY = "voice-guidance-v1"
         private const val FAVORITES_KEY = "favorites-v1"
         private const val RAIN_WARNING_MINUTES = 30
+        private const val TOMTOM_KEY = "tomtom-key-v1"
 
         fun deduplicated(places: List<PlaceSearchResult>): List<PlaceSearchResult> {
             val seen = HashSet<String>()

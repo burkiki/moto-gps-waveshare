@@ -404,4 +404,15 @@
     <string name="rain_ahead">%2$d 分钟后%1$s · 前方 %3$s</string>
     <string name="voice_rain_now">前方正在下雨。</string>
     <string name="voice_rain_ahead">约 %1$d 分钟后沿途有雨。</string>
+    <string name="live_traffic">实时路况（TomTom）</string>
+    <string name="tomtom_footer">可选：在 developer.tomtom.com 免费注册并复制 API 密钥（每天 2,500 次免费请求）。路线仍由 OpenStreetMap 规划，TomTom 只提供拥堵和含路况的到达时间。</string>
+    <string name="tomtom_key_placeholder">TomTom API 密钥</string>
+    <string name="tomtom_save">检查并保存密钥</string>
+    <string name="tomtom_remove">移除密钥</string>
+    <string name="tomtom_checking">正在检查密钥…</string>
+    <string name="tomtom_saved">已保存，路线将显示实时路况。</string>
+    <string name="tomtom_rejected">TomTom 未接受此密钥，或无法连接。</string>
+    <string name="choose_route_footer_tomtom">OpenStreetMap 摩托车路线（Valhalla）· 实时路况来自 TomTom</string>
+    <string name="privacy_weather_traffic">降雨雷达：路线上的若干位置会发送给 Buienradar，以获取到达时的降雨预报。</string>
+    <string name="privacy_tomtom">实时路况：整条路线（包括起终点）会连同你的 API 密钥一起发送给 TomTom。</string>
 </resources>

@@ -90,7 +90,7 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
             )
             Overlay.MAPS -> MapDownloadsScreen(model) { overlay = null }
             Overlay.GATEWAY -> GatewaySettingsScreen(model) { overlay = null }
-            Overlay.DATA_USE -> DataUseScreen(model.isBuiltinRouting) { overlay = null }
+            Overlay.DATA_USE -> DataUseScreen(model.isBuiltinRouting, model.hasLiveTraffic) { overlay = null }
             null -> when (currentScreen) {
                 MainScreen.HOME -> HomeScreen(model, actions, searchFocus)
                 MainScreen.ROUTE_PREVIEW -> RoutePreviewScreen(model, actions) {
