@@ -34,8 +34,10 @@ android {
         applicationId = "top.maler.motogps"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.4.1"
+        // Release builds from CI pass a rising code and the tag's version, so
+        // updates (Obtainium, adb) install over the previous release.
+        versionCode = (findProperty("motoVersionCode") as String?)?.toInt() ?: 10
+        versionName = (findProperty("motoVersionName") as String?) ?: "0.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUNDLED_GATEWAY_BASE_URL", "\"$bundledGatewayBaseUrl\"")
 
