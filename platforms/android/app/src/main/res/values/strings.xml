@@ -375,4 +375,10 @@
     <string name="avoid_tolls">Tolls</string>
     <string name="avoid_ferries">Ferries</string>
     <string name="internet">Internet</string>
+    <string name="voice_in_meters">In %1$d meters, %2$s</string>
+    <string name="voice_in_one_km">In 1 kilometer, %1$s</string>
+    <string name="voice_in_km">In %1$s kilometers, %2$s</string>
+    <string name="voice_rerouted">Route recalculated.</string>
+    <string name="voice_guidance">Voice guidance</string>
+    <string name="voice_guidance_hint">Spoken turn prompts through the phone or a Bluetooth helmet intercom</string>
 </resources>

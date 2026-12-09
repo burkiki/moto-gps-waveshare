@@ -31,6 +31,11 @@ import top.maler.motogps.location.SearchLocationBiasSource
 import top.maler.motogps.location.SearchLocationStatus
 import top.maler.motogps.map.SurroundingMapStore
 import top.maler.motogps.media.MediaSessionController
+import top.maler.motogps.media.VoiceSpeaker
+import top.maler.motogps.gateway.DirectOsmClient
+import top.maler.motogps.nav.VoicePromptPlanner
+import java.text.NumberFormat
+import java.util.Locale
 import top.maler.motogps.model.GCJ02Point
 import top.maler.motogps.model.PlaceSearchResult
 import top.maler.motogps.model.RouteAvoidance
@@ -104,6 +109,37 @@ class AppModel(private val context: Context) {
 
     /** Avoid options only change built-in OpenStreetMap routes; gateways ignore them. */
     val supportsRouteAvoidance: Boolean get() = isBuiltinRouting
+
+    /** Spoken turn prompts through the phone or a Bluetooth helmet intercom. */
+    var voiceGuidance by mutableStateOf(preferences.getString(VOICE_KEY) != "off")
+        private set
+
+    fun changeVoiceGuidance(enabled: Boolean) {
+        voiceGuidance = enabled
+        preferences.putString(VOICE_KEY, if (enabled) "on" else "off")
+        if (enabled && isNavigationActive) speaker() else releaseSpeaker()
+    }
+
+    private var voiceSpeaker: VoiceSpeaker? = null
+    private val voicePlanner = VoicePromptPlanner(object : VoicePromptPlanner.Phrases {
+        override fun inDistance(meters: Int, kilometers: Double?, text: String): String = when {
+            kilometers == null -> str(R.string.voice_in_meters, meters, text)
+            kilometers == 1.0 -> str(R.string.voice_in_one_km, text)
+            else -> str(R.string.voice_in_km, NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(kilometers), text)
+        }
+        override val rerouted: String get() = str(R.string.voice_rerouted)
+    })
+
+    private fun speaker(): VoiceSpeaker = voiceSpeaker ?: VoiceSpeaker(
+        context,
+        // Valhalla writes its spoken text in this language; the voice must match.
+        if (isBuiltinRouting) Locale.forLanguageTag(DirectOsmClient.valhallaLanguage()) else Locale.getDefault(),
+    ).also { voiceSpeaker = it }
+
+    private fun releaseSpeaker() {
+        voiceSpeaker?.shutdown()
+        voiceSpeaker = null
+    }
 
     fun changeRouteAvoidance(value: RouteAvoidance) {
         if (value == routeAvoidance) return
@@ -579,6 +615,7 @@ class AppModel(private val context: Context) {
             scope = scope,
             locationSource = liveLocation,
             routeProvider = PreviewSelectedRouteProvider(preview.route, origin, GatewayRouteProvider(client) { routeAvoidance }),
+            speedLimitProvider = client::speedLimits,
         )
         bind(runtime)
         this.runtime = runtime
@@ -587,6 +624,7 @@ class AppModel(private val context: Context) {
         val started = runtime.start(place.location, place.id.ifEmpty { null })
         isNavigationActive = started
         if (started) {
+            if (voiceGuidance) speaker() // Text-to-speech takes a moment to start.
             NavigationForegroundService.start(context)
         } else {
             closeRuntime()
@@ -660,6 +698,8 @@ class AppModel(private val context: Context) {
     private fun closeRuntime() {
         runtime?.close()
         runtime = null
+        voicePlanner.reset()
+        releaseSpeaker()
     }
 
     private fun bind(runtime: SharedNavigationRuntime) {
@@ -668,6 +708,7 @@ class AppModel(private val context: Context) {
                 navigation = snapshot
                 if (snapshot.stateName == "navigating" || snapshot.stateName == "arrived") navigationFailure = null
                 bluetooth.sendNavigationSnapshot(snapshot)
+                voicePlanner.next(snapshot, runtime.activePlan)?.let { if (voiceGuidance) speaker().speak(it) }
                 if (snapshot.hasRouteView) {
                     surroundingMap.update(snapshot.routeViewOriginLatitudeDeg, snapshot.routeViewOriginLongitudeDeg)
                 }
@@ -693,6 +734,7 @@ class AppModel(private val context: Context) {
 
     companion object {
         private const val RECENT_PLACES_KEY = "MotoGPS.RecentPlaces.v1"
+        private const val VOICE_KEY = "voice-guidance-v1"
 
         fun deduplicated(places: List<PlaceSearchResult>): List<PlaceSearchResult> {
             val seen = HashSet<String>()

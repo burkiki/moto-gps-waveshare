@@ -39,6 +39,7 @@ import top.maler.motogps.model.RouteEnvelope
 import top.maler.motogps.model.RouteManeuver
 import top.maler.motogps.model.RoutePlan
 import top.maler.motogps.model.RouteRequest
+import top.maler.motogps.model.SpeedLimitSpan
 import top.maler.motogps.model.WGS84Point
 
 /**
@@ -66,6 +67,34 @@ class DirectOsmClient(
         return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
             .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
             .ifEmpty { throw GatewayException.InvalidResponse() }
+    }
+
+    /**
+     * Posted speed limits along [plan], from Valhalla's map matching of the
+     * route's own shape. Long routes are matched in pieces, because the public
+     * server limits one trace to about 200 km. Missing limits leave gaps.
+     */
+    override suspend fun speedLimits(plan: RoutePlan): List<SpeedLimitSpan> = coroutineScope {
+        val points = plan.polyline.map { WGS84Point(longitudeDeg = it.longitudeDeg, latitudeDeg = it.latitudeDeg) }
+        if (points.size < 2) return@coroutineScope emptyList()
+        val cumulative = cumulativeDistances(points)
+        val scale = if (cumulative.last() > 0) plan.totalDistanceM / cumulative.last() else 1.0
+        traceChunks(cumulative).map { range ->
+            async {
+                val body = buildJsonObject {
+                    put("encoded_polyline", encodePolyline6(points.subList(range.first, range.last + 1)))
+                    put("shape_match", "walk_or_snap")
+                    put("costing", "motorcycle")
+                    put("filters", buildJsonObject {
+                        put("attributes", buildJsonArray {
+                            listOf("edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index").forEach { add(JsonPrimitive(it)) }
+                        })
+                        put("action", "include")
+                    })
+                }
+                parseTraceSpeedLimits(postJson("/trace_attributes", body, TRACE_TIMEOUT_S), cumulative, range.first, scale)
+            }
+        }.flatMap { it.await() }.let(::mergeSpans)
     }
 
     /**
@@ -195,13 +224,17 @@ class DirectOsmClient(
                 put("language", valhallaLanguage())
             })
         }
-        val url = routerUrl.trimEnd('/').plus("/route").toHttpUrl()
+        return postJson("/route", body, ROUTE_TIMEOUT_S)
+    }
+
+    private suspend fun postJson(path: String, body: JsonObject, timeoutS: Long): JsonObject {
+        val url = routerUrl.trimEnd('/').plus(path).toHttpUrl()
         val call = Request.Builder().url(url)
             .header("Accept", "application/json")
             .header("User-Agent", USER_AGENT)
             .post(body.toString().toRequestBody(JSON))
             .build()
-        val response = http.newBuilder().callTimeout(ROUTE_TIMEOUT_S, TimeUnit.SECONDS).build().newCall(call).await()
+        val response = http.newBuilder().callTimeout(timeoutS, TimeUnit.SECONDS).build().newCall(call).await()
         return response.use {
             // Valhalla answers "no path between these points" and similar with 400.
             if (it.code == 400) throw GatewayException.Rejected("NO_ROUTE", "no route")
@@ -234,6 +267,89 @@ class DirectOsmClient(
         private val POINT = Regex("""POINT\(\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s*\)""")
         private const val USER_AGENT = "Glimpse-Android/0.4 (+https://github.com/mx3353672833-debug/moto-gps-waveshare)"
         private const val ROUTE_TIMEOUT_S = 25L
+        private const val TRACE_TIMEOUT_S = 20L
+        private const val TRACE_CHUNK_M = 150_000.0
+        private const val TRACE_CHUNK_POINTS = 4_000
+
+        internal fun cumulativeDistances(points: List<WGS84Point>): DoubleArray {
+            val out = DoubleArray(points.size)
+            for (i in 1 until points.size) out[i] = out[i - 1] + haversineM(points[i - 1], points[i])
+            return out
+        }
+
+        /** Index ranges of at most ~150 km / 4,000 points; neighbours share one point. */
+        internal fun traceChunks(cumulative: DoubleArray): List<IntRange> {
+            val chunks = ArrayList<IntRange>()
+            var start = 0
+            while (start < cumulative.size - 1) {
+                var end = start + 1
+                while (end < cumulative.size - 1 && end - start < TRACE_CHUNK_POINTS &&
+                    cumulative[end + 1] - cumulative[start] <= TRACE_CHUNK_M
+                ) end++
+                chunks += start..end
+                start = end
+            }
+            return chunks
+        }
+
+        internal fun parseTraceSpeedLimits(
+            payload: JsonObject,
+            cumulative: DoubleArray,
+            firstIndex: Int,
+            scale: Double,
+        ): List<SpeedLimitSpan> = payload["edges"].arr().orEmpty().mapNotNull { element ->
+            val edge = element.obj() ?: return@mapNotNull null
+            // Germany's unrestricted Autobahn and unknown limits carry no usable number.
+            val kph = edge["speed_limit"].num()?.toInt()?.takeIf { it in 5..200 } ?: return@mapNotNull null
+            val begin = edge["begin_shape_index"].num()?.toInt() ?: return@mapNotNull null
+            val end = edge["end_shape_index"].num()?.toInt() ?: return@mapNotNull null
+            val from = cumulative.getOrNull(firstIndex + begin) ?: return@mapNotNull null
+            val to = cumulative.getOrNull(firstIndex + end) ?: cumulative.last()
+            if (to <= from) null else SpeedLimitSpan(from * scale, to * scale, kph)
+        }
+
+        /** Sorts and joins touching spans with the same limit. */
+        internal fun mergeSpans(spans: List<SpeedLimitSpan>): List<SpeedLimitSpan> {
+            val merged = ArrayList<SpeedLimitSpan>()
+            for (span in spans.sortedBy { it.startOffsetM }) {
+                val last = merged.lastOrNull()
+                if (last != null && last.kph == span.kph && span.startOffsetM - last.endOffsetM < 1.0) {
+                    merged[merged.size - 1] = last.copy(endOffsetM = maxOf(last.endOffsetM, span.endOffsetM))
+                } else {
+                    merged += span
+                }
+            }
+            return merged
+        }
+
+        private fun haversineM(a: WGS84Point, b: WGS84Point): Double {
+            val dLat = Math.toRadians(b.latitudeDeg - a.latitudeDeg)
+            val dLon = Math.toRadians(b.longitudeDeg - a.longitudeDeg)
+            val h = sin(dLat / 2).let { it * it } +
+                cos(Math.toRadians(a.latitudeDeg)) * cos(Math.toRadians(b.latitudeDeg)) * sin(dLon / 2).let { it * it }
+            return 6_371_000 * 2 * atan2(sqrt(h), sqrt(1 - h))
+        }
+
+        internal fun encodePolyline6(points: List<WGS84Point>): String {
+            val out = StringBuilder()
+            var lastLat = 0L
+            var lastLon = 0L
+            fun put(value: Long) {
+                var v = if (value < 0) (value shl 1).inv() else value shl 1
+                while (v >= 0x20) {
+                    out.append(((0x20 or (v and 0x1f).toInt()) + 63).toChar())
+                    v = v shr 5
+                }
+                out.append((v.toInt() + 63).toChar())
+            }
+            for (p in points) {
+                val lat = Math.round(p.latitudeDeg * 1e6)
+                val lon = Math.round(p.longitudeDeg * 1e6)
+                put(lat - lastLat); put(lon - lastLon)
+                lastLat = lat; lastLon = lon
+            }
+            return out.toString()
+        }
         private const val PLACE_TIMEOUT_S = 40L
         private const val MAXIMUM_BYTES = 8 * 1_024 * 1_024
         private const val MAXIMUM_POLYLINE_POINTS = 8_192
@@ -377,6 +493,9 @@ class DirectOsmClient(
                             roadName = (maneuver["street_names"].text() ?: maneuver["begin_street_names"].text()).orEmpty().take(96),
                             instruction = maneuver["instruction"].text().orEmpty().take(256),
                             roundaboutExit = if (type == 26) (maneuver["roundabout_exit_count"].num()?.toInt() ?: 0).coerceIn(0, 32) else 0,
+                            verbalAlert = (maneuver["verbal_transition_alert_instruction"].text()
+                                ?: maneuver["verbal_pre_transition_instruction"].text()).orEmpty().take(256),
+                            verbalPre = maneuver["verbal_pre_transition_instruction"].text().orEmpty().take(256),
                         )
                     }
                     offsetM += lengthM

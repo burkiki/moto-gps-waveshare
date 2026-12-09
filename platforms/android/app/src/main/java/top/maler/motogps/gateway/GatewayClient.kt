@@ -99,6 +99,9 @@ open class GatewayClient(
         return routes
     }
 
+    /** Posted speed limits along a route; the AMap gateway sends one per route instead. */
+    open suspend fun speedLimits(plan: RoutePlan): List<top.maler.motogps.model.SpeedLimitSpan> = emptyList()
+
     open suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
         val query = keywords.trim()
         if (query.length < 2) return emptyList()

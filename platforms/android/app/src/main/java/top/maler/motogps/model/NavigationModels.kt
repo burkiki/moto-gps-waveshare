@@ -93,7 +93,14 @@ data class RouteManeuver(
     @SerialName("road_name") val roadName: String,
     val instruction: String,
     @SerialName("roundabout_exit") val roundaboutExit: Int = 0,
+    /** Phone-only spoken text, said some distance before the maneuver ("Turn right onto Rijnstraat."). */
+    @Transient val verbalAlert: String = "",
+    /** Phone-only spoken text, said just before the maneuver; may chain the next one. */
+    @Transient val verbalPre: String = "",
 )
+
+/** Posted speed limit on part of a route; offsets from the route start. Phone-only. */
+data class SpeedLimitSpan(val startOffsetM: Double, val endOffsetM: Double, val kph: Int)
 
 @Serializable
 enum class TrafficLevel {

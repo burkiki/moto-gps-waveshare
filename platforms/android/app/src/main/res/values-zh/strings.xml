@@ -374,4 +374,10 @@
     <string name="avoid_tolls">收费道路</string>
     <string name="avoid_ferries">轮渡</string>
     <string name="internet">网络连接</string>
+    <string name="voice_in_meters">%1$d 米后，%2$s</string>
+    <string name="voice_in_one_km">1 公里后，%1$s</string>
+    <string name="voice_in_km">%1$s 公里后，%2$s</string>
+    <string name="voice_rerouted">已重新规划路线。</string>
+    <string name="voice_guidance">语音导航</string>
+    <string name="voice_guidance_hint">通过手机或蓝牙头盔对讲播报转弯提示</string>
 </resources>

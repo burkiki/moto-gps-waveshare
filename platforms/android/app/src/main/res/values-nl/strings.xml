@@ -374,4 +374,10 @@
     <string name="avoid_tolls">Tolwegen</string>
     <string name="avoid_ferries">Veerponten</string>
     <string name="internet">Internet</string>
+    <string name="voice_in_meters">Over %1$d meter %2$s</string>
+    <string name="voice_in_one_km">Over 1 kilometer %1$s</string>
+    <string name="voice_in_km">Over %1$s kilometer %2$s</string>
+    <string name="voice_rerouted">Route herberekend.</string>
+    <string name="voice_guidance">Gesproken aanwijzingen</string>
+    <string name="voice_guidance_hint">Gesproken afslagen via de telefoon of een Bluetooth-helmintercom</string>
 </resources>

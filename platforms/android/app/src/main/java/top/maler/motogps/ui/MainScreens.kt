@@ -56,6 +56,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -324,6 +329,8 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         AvoidChip(str(R.string.avoid_tolls), avoid.tolls) { model.changeRouteAvoidance(avoid.copy(tolls = it)) }
                         AvoidChip(str(R.string.avoid_ferries), avoid.ferries) { model.changeRouteAvoidance(avoid.copy(ferries = it)) }
                     }
+                    SectionDivider()
+                    VoiceGuidanceRow(model)
                 }
             }
             when {
@@ -485,6 +492,30 @@ private fun NavigationActionBar(model: AppModel) {
 
 // ------------------------------------------------------------- active ride
 
+@Composable
+private fun VoiceGuidanceRow(model: AppModel) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("voice-guidance"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            if (model.voiceGuidance) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(str(R.string.voice_guidance))
+            Text(str(R.string.voice_guidance_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(
+            checked = model.voiceGuidance,
+            onCheckedChange = model::changeVoiceGuidance,
+            modifier = Modifier.semantics { contentDescription = str(R.string.voice_guidance) },
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
@@ -541,6 +572,8 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
                         else -> str(R.string.offline)
                     },
                 )
+                SectionDivider()
+                VoiceGuidanceRow(model)
                 SectionDivider()
                 StatusRow(str(R.string.surrounding_map), Icons.Outlined.Map, model.surroundingMap.statusText)
                 SectionDivider()
