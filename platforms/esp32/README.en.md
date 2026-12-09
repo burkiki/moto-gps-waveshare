@@ -26,6 +26,19 @@ CMake writes a machine-local lock file in the build directory, resolving LVGL to
 The committed `dependencies.lock` keeps its relative path and pinned versions and is not rewritten by the build.
 Do not modify `managed_components` by hand to keep the build going.
 
+## Display language
+
+The round display's text is English by default. Choose Dutch or the original
+Chinese subtitles at build time:
+
+```bash
+idf.py -C platforms/esp32 -DMOTO_UI_LANGUAGE=nl build   # en (default), nl or zh
+```
+
+All display wording lives in `shared/nav_ui/src/ui_text.hpp`. English and
+Dutch must stay plain ASCII, because the built-in Montserrat fonts have no
+accented letters.
+
 ## Backup and flashing
 
 Flashing replaces the factory application. First confirm the exact board model, USB serial port, Flash

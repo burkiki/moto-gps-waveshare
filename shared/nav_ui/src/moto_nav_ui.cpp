@@ -1,5 +1,6 @@
 #include "moto_nav_ui.h"
 #include "map_camera.hpp"
+#include "ui_text.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -305,8 +306,7 @@ lv_color_t traffic_color(moto_traffic_t traffic) {
 }
 
 const char *cardinal_name(std::uint16_t heading) {
-    static const char *names[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-    return names[((heading + 22U) / 45U) % 8U];
+    return moto::ui_text::kText.cardinal[((heading + 22U) / 45U) % 8U];
 }
 
 void draw_vehicle_marker(lv_event_t *event) {
@@ -1529,25 +1529,25 @@ void apply_lifecycle_content(LifecycleVisual visual) {
     lv_color_t title_color = kWhite;
     switch(visual) {
         case LifecycleVisual::PhoneOffline:
-            title = "Waiting for phone";
-            subtitle = "请打开手机应用";
+            title = moto::ui_text::kText.waiting_title;
+            subtitle = moto::ui_text::kText.waiting_subtitle;
             break;
         case LifecycleVisual::PhoneConnecting:
-            title = "Connecting";
-            subtitle = "正在建立连接";
+            title = moto::ui_text::kText.connecting_title;
+            subtitle = moto::ui_text::kText.connecting_subtitle;
             break;
         case LifecycleVisual::Connected:
-            title = "Connected";
-            subtitle = "连接成功";
+            title = moto::ui_text::kText.connected_title;
+            subtitle = moto::ui_text::kText.connected_subtitle;
             title_color = kGreen;
             break;
         case LifecycleVisual::Ready:
-            title = "Ready to ride";
-            subtitle = "请在手机选择目的地";
+            title = moto::ui_text::kText.ready_title;
+            subtitle = moto::ui_text::kText.ready_subtitle;
             break;
         case LifecycleVisual::Planning:
-            title = "Building route";
-            subtitle = "正在规划路线";
+            title = moto::ui_text::kText.planning_title;
+            subtitle = moto::ui_text::kText.planning_subtitle;
             break;
         case LifecycleVisual::Hidden:
             break;
@@ -1696,7 +1696,7 @@ void update_nav_status(const moto_ui_state_t *state) {
     const char *text = "";
     lv_color_t color = kQuiet;
     if(ui.demo_active) {
-        lv_label_set_text(ui.nav_status, "DEMO RIDE");
+        lv_label_set_text(ui.nav_status, moto::ui_text::kText.demo_ride);
         lv_obj_set_style_text_color(ui.nav_status, kWhite, 0);
         return;
     }
@@ -1707,12 +1707,12 @@ void update_nav_status(const moto_ui_state_t *state) {
         return;
     }
     switch(state->mode) {
-        case MOTO_UI_ACQUIRING_FIX: text = "ACQUIRING GPS"; color = kAmber; break;
-        case MOTO_UI_REROUTING: text = "REROUTING"; color = kAmber; break;
-        case MOTO_UI_OFFLINE: text = "ROUTE CACHED"; color = kQuiet; break;
-        case MOTO_UI_ARRIVED: text = "ARRIVED"; color = kGreen; break;
+        case MOTO_UI_ACQUIRING_FIX: text = moto::ui_text::kText.acquiring_gps; color = kAmber; break;
+        case MOTO_UI_REROUTING: text = moto::ui_text::kText.rerouting; color = kAmber; break;
+        case MOTO_UI_OFFLINE: text = moto::ui_text::kText.route_cached; color = kQuiet; break;
+        case MOTO_UI_ARRIVED: text = moto::ui_text::kText.arrived; color = kGreen; break;
         case MOTO_UI_NAVIGATING:
-            if(state->online == 0) text = "NO HOTSPOT";
+            if(state->online == 0) text = moto::ui_text::kText.no_hotspot;
             break;
     }
     lv_label_set_text(ui.nav_status, text);
@@ -1817,7 +1817,7 @@ void update_compass(const moto_ui_state_t *state) {
     }
 
     static const double bearings[4] = {0.0, 90.0, 180.0, 270.0};
-    static const char *letters[4] = {"N", "E", "S", "W"};
+    const auto &letters = moto::ui_text::kText.compass_letters;
     for(int i = 0; i < 4; ++i) {
         const double angle = bearings[i] * kPi / 180.0 - heading_rad;
         const int x = static_cast<int>(px(180.0) + std::sin(angle) * px(112.0));
@@ -1829,11 +1829,11 @@ void update_compass(const moto_ui_state_t *state) {
 }
 
 void update_music_view() {
-    lv_label_set_text(ui.music_source, ui.music.connected ? ui.music_source_text : "PHONE NOT CONNECTED");
+    lv_label_set_text(ui.music_source, ui.music.connected ? ui.music_source_text : moto::ui_text::kText.phone_not_connected);
     lv_label_set_text(ui.music_title, ui.music.connected ? ui.music_title_text : "");
     lv_label_set_text(ui.music_artist, ui.music.connected ? ui.music_artist_text : "");
     lv_label_set_text(ui.music_button_labels[1], ui.music.playing ? "II" : ">");
-    lv_label_set_text(ui.music_button_labels[3], ui.music.liked ? "SENT" : "LIKE");
+    lv_label_set_text(ui.music_button_labels[3], ui.music.liked ? moto::ui_text::kText.liked : moto::ui_text::kText.like);
     if(ui.music.connected && ui.music.like_available) {
         lv_obj_remove_flag(ui.music_buttons[3], LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -1861,31 +1861,31 @@ void set_camera_label(lv_obj_t *label, const char *text) {
 
 void update_camera_view(bool expired = false) {
     const auto phase = expired ? MOTO_CAMERA_DISCONNECTED : ui.camera.phase;
-    const char *status = "DISCONNECTED";
+    const char *status = moto::ui_text::kText.cam_disconnected;
     auto color = kSoft;
     bool start = false;
     bool stop = false;
     switch(phase) {
         case MOTO_CAMERA_DISCONNECTED: break;
-        case MOTO_CAMERA_CONNECTING: status = "CONNECTING"; break;
-        case MOTO_CAMERA_UNAVAILABLE: status = "UNAVAILABLE"; color = kAmber; break;
-        case MOTO_CAMERA_IDLE: status = "READY"; start = true; break;
-        case MOTO_CAMERA_RECORDING: status = "RECORDING"; color = kRed; stop = true; break;
-        case MOTO_CAMERA_STARTING: status = "STARTING"; break;
-        case MOTO_CAMERA_STOPPING: status = "STOPPING"; break;
-        case MOTO_CAMERA_START_FAILED: status = "START FAILED"; color = kAmber; start = true; break;
-        case MOTO_CAMERA_STOP_FAILED: status = "STOP FAILED"; color = kRed; stop = true; break;
-        case MOTO_CAMERA_STATUS_UNKNOWN: status = "STATUS UNKNOWN"; color = kAmber; start = stop = true; break;
-        case MOTO_CAMERA_IDLE_FROM_COMMAND: status = "LAST: STOPPED"; color = kAmber; start = stop = true; break;
-        case MOTO_CAMERA_RECORDING_FROM_COMMAND: status = "LAST: STARTED"; color = kAmber; start = stop = true; break;
-        case MOTO_CAMERA_PRE_RECORDING: status = "PRE-REC"; color = kAmber; start = true; break;
+        case MOTO_CAMERA_CONNECTING: status = moto::ui_text::kText.cam_connecting; break;
+        case MOTO_CAMERA_UNAVAILABLE: status = moto::ui_text::kText.cam_unavailable; color = kAmber; break;
+        case MOTO_CAMERA_IDLE: status = moto::ui_text::kText.cam_ready; start = true; break;
+        case MOTO_CAMERA_RECORDING: status = moto::ui_text::kText.cam_recording; color = kRed; stop = true; break;
+        case MOTO_CAMERA_STARTING: status = moto::ui_text::kText.cam_starting; break;
+        case MOTO_CAMERA_STOPPING: status = moto::ui_text::kText.cam_stopping; break;
+        case MOTO_CAMERA_START_FAILED: status = moto::ui_text::kText.cam_start_failed; color = kAmber; start = true; break;
+        case MOTO_CAMERA_STOP_FAILED: status = moto::ui_text::kText.cam_stop_failed; color = kRed; stop = true; break;
+        case MOTO_CAMERA_STATUS_UNKNOWN: status = moto::ui_text::kText.cam_status_unknown; color = kAmber; start = stop = true; break;
+        case MOTO_CAMERA_IDLE_FROM_COMMAND: status = moto::ui_text::kText.cam_last_stopped; color = kAmber; start = stop = true; break;
+        case MOTO_CAMERA_RECORDING_FROM_COMMAND: status = moto::ui_text::kText.cam_last_started; color = kAmber; start = stop = true; break;
+        case MOTO_CAMERA_PRE_RECORDING: status = moto::ui_text::kText.cam_pre_recording; color = kAmber; start = true; break;
     }
     // A pending stop preserves the last confirmed indicator until camera telemetry changes.
     if(phase != MOTO_CAMERA_STOPPING) {
         const bool recording = phase == MOTO_CAMERA_RECORDING || phase == MOTO_CAMERA_STOP_FAILED;
         lv_obj_set_flag(ui.recording_dot, LV_OBJ_FLAG_HIDDEN, !recording);
     }
-    set_camera_label(ui.camera_name, ui.camera_name_text[0] ? ui.camera_name_text : "Camera");
+    set_camera_label(ui.camera_name, ui.camera_name_text[0] ? ui.camera_name_text : moto::ui_text::kText.camera);
     if(std::strcmp(lv_label_get_text(ui.camera_status), status) != 0) {
         lv_label_set_text(ui.camera_status, status);
         lv_obj_set_style_text_color(ui.camera_status, color, 0);
@@ -1902,9 +1902,10 @@ void update_camera_view(bool expired = false) {
     }
     set_camera_label(ui.camera_time, time);
 
-    char battery[24] = "CAMERA  --%";
+    char battery[32];
+    std::snprintf(battery, sizeof(battery), "%s", moto::ui_text::kText.camera_battery_unknown);
     if(!expired && ui.camera.battery_percent >= 0) {
-        std::snprintf(battery, sizeof(battery), "CAMERA  %d%%", ui.camera.battery_percent);
+        std::snprintf(battery, sizeof(battery), moto::ui_text::kText.camera_battery_format, ui.camera.battery_percent);
     }
     set_camera_label(ui.camera_battery, battery);
     for(int i = 0; i < 2; ++i) {
@@ -2085,7 +2086,8 @@ void create_navigation_page() {
     lv_obj_align(ui.nav_lifecycle_title, LV_ALIGN_TOP_MID, 0, px(216));
 
     ui.nav_lifecycle_subtitle = make_label(
-        ui.nav_lifecycle, &moto_font_nav_16, kSoft, "");
+        ui.nav_lifecycle,
+        moto::ui_text::kText.subtitles_need_cjk_font ? &moto_font_nav_16 : &lv_font_montserrat_16, kSoft, "");
     lv_obj_set_width(ui.nav_lifecycle_subtitle, px(280));
     lv_obj_set_style_text_align(ui.nav_lifecycle_subtitle, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(ui.nav_lifecycle_subtitle, LV_ALIGN_TOP_MID, 0, px(255));
@@ -2101,7 +2103,7 @@ void create_navigation_page() {
 
 void create_speed_page() {
     lv_obj_t *page = ui.pages[MOTO_UI_PAGE_SPEED];
-    lv_obj_t *title = make_label(page, &lv_font_montserrat_16, kQuiet, "SPEED");
+    lv_obj_t *title = make_label(page, &lv_font_montserrat_16, kQuiet, moto::ui_text::kText.speed);
     lv_obj_set_style_text_letter_space(title, px(4), 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, px(48));
 
@@ -2141,7 +2143,7 @@ void create_speed_page() {
     lv_obj_t *unit = make_label(page, &lv_font_montserrat_20, kQuiet, "km/h");
     lv_obj_set_style_text_letter_space(unit, px(2), 0);
     lv_obj_align(unit, LV_ALIGN_CENTER, 0, px(45));
-    lv_obj_t *caption = make_label(page, &lv_font_montserrat_16, kQuiet, "LIVE SPEED");
+    lv_obj_t *caption = make_label(page, &lv_font_montserrat_16, kQuiet, moto::ui_text::kText.live_speed);
     lv_obj_set_style_text_letter_space(caption, px(2), 0);
     lv_obj_align(caption, LV_ALIGN_BOTTOM_MID, 0, px(-49));
 }
@@ -2208,7 +2210,7 @@ void create_music_page() {
     lv_label_set_long_mode(ui.music_artist, LV_LABEL_LONG_DOT);
     lv_obj_align(ui.music_artist, LV_ALIGN_TOP_MID, 0, px(216));
 
-    static const char *labels[4] = {"<<", ">", ">>", "LIKE"};
+    const char *labels[4] = {"<<", ">", ">>", moto::ui_text::kText.like};
     static const int positions[4][3] = {
         {72, 254, 54}, {153, 247, 62}, {234, 254, 54}, {147, 312, 66},
     };
@@ -2257,16 +2259,16 @@ void create_camera_page() {
     auto *page = ui.pages[MOTO_UI_PAGE_CAMERA];
     ui.camera.battery_percent = -1;
     ui.camera.elapsed_seconds = UINT32_MAX;
-    ui.camera_name = make_label(page, &lv_font_montserrat_20, kWhite, "CAMERA");
+    ui.camera_name = make_label(page, &lv_font_montserrat_20, kWhite, moto::ui_text::kText.camera_title);
     lv_obj_set_width(ui.camera_name, px(260));
     lv_obj_set_style_text_align(ui.camera_name, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(ui.camera_name, LV_LABEL_LONG_DOT);
     lv_obj_align(ui.camera_name, LV_ALIGN_TOP_MID, 0, px(47));
-    ui.camera_status = make_label(page, &lv_font_montserrat_20, kSoft, "DISCONNECTED");
+    ui.camera_status = make_label(page, &lv_font_montserrat_20, kSoft, moto::ui_text::kText.cam_disconnected);
     lv_obj_align(ui.camera_status, LV_ALIGN_TOP_MID, 0, px(93));
     ui.camera_time = make_label(page, &lv_font_montserrat_48, kWhite, "--:--");
     lv_obj_align(ui.camera_time, LV_ALIGN_TOP_MID, 0, px(129));
-    ui.camera_battery = make_label(page, &lv_font_montserrat_16, kSoft, "CAMERA  --%");
+    ui.camera_battery = make_label(page, &lv_font_montserrat_16, kSoft, moto::ui_text::kText.camera_battery_unknown);
     lv_obj_align(ui.camera_battery, LV_ALIGN_TOP_MID, 0, px(201));
 
     for(int i = 0; i < 2; ++i) {
@@ -2284,7 +2286,7 @@ void create_camera_page() {
         lv_obj_add_flag(button, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_event_cb(button, camera_button_event, LV_EVENT_SHORT_CLICKED, nullptr);
         auto *label = make_label(button, &lv_font_montserrat_20, kBlack,
-                                 i == 0 ? "RECORD" : "STOP");
+                                 i == 0 ? moto::ui_text::kText.record : moto::ui_text::kText.stop);
         lv_obj_center(label);
     }
     ui.camera_timer = lv_timer_create(expire_camera_status, kCameraStatusLifetimeMs, nullptr);
@@ -2383,7 +2385,7 @@ extern "C" void moto_nav_ui_show_power_off_screen(void) {
 
     lv_obj_t *status = make_label(overlay, &lv_font_montserrat_16,
                                   LV_COLOR_MAKE(0xFF, 0xFF, 0xFF),
-                                  "POWER OFF");
+                                  moto::ui_text::kText.power_off);
     lv_obj_set_style_text_letter_space(status, px(4), 0);
     lv_obj_align(status, LV_ALIGN_CENTER, 0, px(35));
 }
@@ -2429,8 +2431,8 @@ extern "C" void moto_nav_ui_update_charge_screen(int percent, bool charging, boo
     if(!ui.charge_value) return;
     char value[12] = "--";
     if(percent >= 0) std::snprintf(value, sizeof(value), "%d%%", percent);
-    const char *status = !usb_present ? "" : charging ? "CHARGING" :
-                         percent == 100 ? "FULL" : "USB POWER";
+    const char *status = !usb_present ? "" : charging ? moto::ui_text::kText.charging :
+                         percent == 100 ? moto::ui_text::kText.full : moto::ui_text::kText.usb_power;
     const char *icon = battery_symbol(percent);
     if(std::strcmp(value, lv_label_get_text(ui.charge_value))) lv_label_set_text(ui.charge_value, value);
     if(std::strcmp(status, lv_label_get_text(ui.charge_status))) lv_label_set_text(ui.charge_status, status);
@@ -2587,7 +2589,7 @@ extern "C" void moto_nav_ui_set_music_state(const moto_music_state_t *state) {
     }
     ui.music = *state;
     copy_text(ui.music_source_text, sizeof(ui.music_source_text),
-              state->source_name, "MUSIC");
+              state->source_name, moto::ui_text::kText.music);
     copy_text(ui.music_title_text, sizeof(ui.music_title_text),
               state->track_title, "");
     copy_text(ui.music_artist_text, sizeof(ui.music_artist_text),
@@ -2622,7 +2624,7 @@ extern "C" void moto_nav_ui_set_camera_state(const moto_camera_state_t *state) {
         lv_obj_add_flag(ui.recording_dot, LV_OBJ_FLAG_HIDDEN);
     }
     ui.camera = *state;
-    copy_text(ui.camera_name_text, sizeof(ui.camera_name_text), state->name, "CAMERA");
+    copy_text(ui.camera_name_text, sizeof(ui.camera_name_text), state->name, moto::ui_text::kText.camera_title);
     ui.camera.name = ui.camera_name_text;
     ui.camera_received_ms = lv_tick_get();
     lv_timer_reset(ui.camera_timer);
