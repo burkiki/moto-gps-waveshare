@@ -320,7 +320,7 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
                         Column {
                             Text(str(R.string.planning_route))
-                            Text(str(R.string.getting_location_traffic), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(str(if (model.isBuiltinRouting) R.string.getting_location else R.string.getting_location_traffic), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -336,10 +336,12 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                             modifier = Modifier.fillMaxWidth().height(260.dp).testTag("route-preview-map"),
                         )
                     }
-                    section("options", header = str(R.string.choose_route), footer = str(R.string.choose_route_footer)) {
+                    section("options", header = str(R.string.choose_route), footer = str(if (model.isBuiltinRouting) R.string.choose_route_footer_builtin else R.string.choose_route_footer)) {
                         model.routePreviewCandidates.forEachIndexed { index, candidate ->
                             if (index > 0) SectionDivider()
-                            RouteOptionRow(candidate, selected = candidate.id == model.selectedRoutePreviewId) {
+                            // OpenStreetMap routes never carry traffic; the footer says so once.
+                            val showTraffic = candidate.route.provider != "osm"
+                            RouteOptionRow(candidate, selected = candidate.id == model.selectedRoutePreviewId, showTraffic = showTraffic) {
                                 model.selectRoutePreview(candidate.id)
                             }
                         }
@@ -369,7 +371,7 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
 }
 
 @Composable
-private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, onClick: () -> Unit) {
+private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, showTraffic: Boolean = true, onClick: () -> Unit) {
     val trafficColor = when (candidate.trafficSummary) {
         TrafficSummary.HEAVY -> MotoColors.Red
         TrafficSummary.PARTIAL -> MotoColors.Orange
@@ -394,9 +396,11 @@ private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, 
                 Text(candidate.durationText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(candidate.distanceText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = trafficColor, modifier = Modifier.size(16.dp))
-                Text(candidate.trafficSummary.text, style = MaterialTheme.typography.bodyMedium, color = trafficColor)
+            if (showTraffic) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = trafficColor, modifier = Modifier.size(16.dp))
+                    Text(candidate.trafficSummary.text, style = MaterialTheme.typography.bodyMedium, color = trafficColor)
+                }
             }
         }
         Icon(

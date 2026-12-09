@@ -368,4 +368,6 @@
     <string name="builtin_routing">Built-in: OpenStreetMap (Europe)</string>
     <string name="builtin_in_use">In use</string>
     <string name="builtin_routing_footer">Routes and search come straight from the free OpenStreetMap services Valhalla and Photon, and the round display\'s surrounding map and offline maps come from Protomaps\' OpenStreetMap data, so no server is needed. There is no live traffic. For China, enter your own gateway below.</string>
+    <string name="choose_route_footer_builtin">Motorcycle routes from OpenStreetMap (Valhalla) · no live traffic, times are estimates</string>
+    <string name="privacy_location_builtin">With built-in routing your phone contacts public services directly, with no gateway in between: your search text and nearby location go to PDOK (the Dutch address register) and Photon (OpenStreetMap search), your start and end points go to Valhalla (route planning), and online surrounding-map requests reveal the area being viewed to Protomaps. None of these services needs an account.</string>
 </resources>

@@ -367,4 +367,6 @@
     <string name="builtin_routing">Ingebouwd: OpenStreetMap (Europa)</string>
     <string name="builtin_in_use">In gebruik</string>
     <string name="builtin_routing_footer">Routes en zoeken komen rechtstreeks van de gratis OpenStreetMap-diensten Valhalla en Photon, en de omgevingskaart op het ronde scherm en offline kaarten komen uit de OpenStreetMap-data van Protomaps, dus er is geen server nodig. Er is geen live verkeer. Voor China vul je hieronder je eigen gateway in.</string>
+    <string name="choose_route_footer_builtin">Motorroutes van OpenStreetMap (Valhalla) · geen live verkeer, tijden zijn schattingen</string>
+    <string name="privacy_location_builtin">Met ingebouwde routes neemt je telefoon rechtstreeks contact op met openbare diensten, zonder gateway ertussen: je zoektekst en locatie in de buurt gaan naar PDOK (de Nederlandse adresregistratie) en Photon (OpenStreetMap-zoekdienst), je begin- en eindpunt gaan naar Valhalla (routeplanning), en verzoeken voor online omgevingskaarten laten Protomaps zien welk gebied wordt bekeken. Geen van deze diensten vereist een account.</string>
 </resources>

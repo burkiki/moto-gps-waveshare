@@ -336,12 +336,12 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
 // ------------------------------------------------------------- data use
 
 @Composable
-fun DataUseScreen(onBack: () -> Unit) {
+fun DataUseScreen(builtinRouting: Boolean, onBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     DetailScaffold(str(R.string.privacy_data), onBack) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             section("location", header = str(R.string.location_and_routes)) {
-                BodyText(str(R.string.privacy_location_1))
+                BodyText(str(if (builtinRouting) R.string.privacy_location_builtin else R.string.privacy_location_1))
                 SectionDivider()
                 BodyText(str(R.string.privacy_location_2))
             }
