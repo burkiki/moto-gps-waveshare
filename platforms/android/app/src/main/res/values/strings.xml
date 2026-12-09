@@ -395,4 +395,14 @@
     <string name="gpx_needs_builtin">GPX routes need built-in routing</string>
     <string name="gpx_route_subtitle">GPX route · %1$s</string>
     <string name="gpx_join_route">Join the GPX route</string>
+    <string name="rain_radar">Rain radar</string>
+    <string name="rain_checking">Checking the radar…</string>
+    <string name="rain_dry">Dry on the way for the next 2 hours</string>
+    <string name="rain_light">Light rain</string>
+    <string name="rain_moderate">Rain</string>
+    <string name="rain_heavy">Heavy rain</string>
+    <string name="rain_now">%1$s now</string>
+    <string name="rain_ahead">%1$s in %2$d min · %3$s ahead</string>
+    <string name="voice_rain_now">Rain ahead.</string>
+    <string name="voice_rain_ahead">Rain expected on your route in about %1$d minutes.</string>
 </resources>

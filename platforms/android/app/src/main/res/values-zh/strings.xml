@@ -394,4 +394,14 @@
     <string name="gpx_needs_builtin">GPX 路线需要使用内置路线服务</string>
     <string name="gpx_route_subtitle">GPX 路线 · %1$s</string>
     <string name="gpx_join_route">并入 GPX 路线</string>
+    <string name="rain_radar">降雨雷达</string>
+    <string name="rain_checking">正在查看雷达…</string>
+    <string name="rain_dry">未来 2 小时沿途无雨</string>
+    <string name="rain_light">小雨</string>
+    <string name="rain_moderate">中雨</string>
+    <string name="rain_heavy">大雨</string>
+    <string name="rain_now">%1$s，现在</string>
+    <string name="rain_ahead">%2$d 分钟后%1$s · 前方 %3$s</string>
+    <string name="voice_rain_now">前方正在下雨。</string>
+    <string name="voice_rain_ahead">约 %1$d 分钟后沿途有雨。</string>
 </resources>

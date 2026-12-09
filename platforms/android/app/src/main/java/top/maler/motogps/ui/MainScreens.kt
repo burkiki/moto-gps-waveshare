@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Work
 import top.maler.motogps.app.FavoriteSlot
@@ -354,6 +355,10 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             section("destination", header = str(R.string.from_my_location)) {
                 ActionRow(place.name, Icons.Default.LocationOn, iconTint = MotoColors.Red, subtitle = placeSubtitle(place), showChevron = false)
+                model.rainText?.let { rain ->
+                    SectionDivider()
+                    StatusRow(str(R.string.rain_radar), Icons.Outlined.WaterDrop, rain, if (model.rainIsWet) MotoColors.Red else MotoColors.Green)
+                }
                 if (model.hasRoutePreview) {
                     SectionDivider()
                     ActionRow(str(R.string.gpx_export), Icons.Outlined.FileDownload, onClick = actions.exportGpx)
@@ -636,6 +641,10 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
                 )
                 SectionDivider()
                 VoiceGuidanceRow(model)
+                model.rainText?.let { rain ->
+                    SectionDivider()
+                    StatusRow(str(R.string.rain_radar), Icons.Outlined.WaterDrop, rain, if (model.rainIsWet) MotoColors.Red else MotoColors.Green)
+                }
                 SectionDivider()
                 StatusRow(str(R.string.surrounding_map), Icons.Outlined.Map, model.surroundingMap.statusText)
                 SectionDivider()

@@ -20,6 +20,9 @@ import kotlinx.coroutines.withContext
 import android.net.Uri
 import android.provider.OpenableColumns
 import top.maler.motogps.gateway.Gpx
+import top.maler.motogps.gateway.RainForecast
+import top.maler.motogps.gateway.RainLevel
+import top.maler.motogps.gateway.RainOutlook
 import top.maler.motogps.gateway.GpxException
 import top.maler.motogps.gateway.GpxTrack
 import top.maler.motogps.nav.GpxRoutePlanner
@@ -549,6 +552,84 @@ class AppModel(private val context: Context) {
         }
     }.getOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "GPX"
 
+    // ------------------------------------------------------------- rain radar
+
+    var rainOutlook by mutableStateOf<RainOutlook?>(null)
+        private set
+    var isCheckingRain by mutableStateOf(false)
+        private set
+    private val rainForecast = RainForecast()
+    private var rainJob: Job? = null
+    private var rainLoopJob: Job? = null
+    private var rainAnnounced = false
+
+    private fun checkRainForPreview() {
+        val plan = selectedRoutePreview?.route ?: return
+        rainJob?.cancel()
+        isCheckingRain = true
+        rainOutlook = null
+        rainJob = scope.launch {
+            val outlook = runCatching { rainForecast.alongRoute(plan) }.getOrNull()
+            if (selectedRoutePreview?.route?.routeId == plan.routeId) {
+                rainOutlook = outlook
+                isCheckingRain = false
+            }
+        }
+    }
+
+    /** Re-checks the radar every 10 minutes while riding; warns once by voice. */
+    private fun startRainLoop() {
+        rainLoopJob?.cancel()
+        rainAnnounced = false
+        rainLoopJob = scope.launch {
+            delay(20_000) // Let the first route arrive.
+            while (true) {
+                val active = runtime
+                val plan = active?.activePlan
+                if (plan != null) {
+                    val nav = active.snapshot
+                    val outlook = runCatching {
+                        rainForecast.alongRoute(plan, nav.routeProgressM, nav.remainingDurationS.takeIf { it > 0 })
+                    }.getOrNull()
+                    rainOutlook = outlook
+                    val minutes = outlook?.firstRainInMinutes
+                    if (!rainAnnounced && minutes != null && minutes <= RAIN_WARNING_MINUTES && voiceGuidance) {
+                        rainAnnounced = true
+                        speaker().speak(
+                            if (minutes < 5) str(R.string.voice_rain_now) else str(R.string.voice_rain_ahead, minutes),
+                        )
+                    }
+                }
+                delay(10 * 60_000L)
+            }
+        }
+    }
+
+    private fun stopRainLoop() {
+        rainLoopJob?.cancel()
+        rainLoopJob = null
+        rainOutlook = null
+    }
+
+    /** One line for the route and ride screens, or null when there is no radar here. */
+    val rainText: String?
+        get() {
+            if (isCheckingRain) return str(R.string.rain_checking)
+            val outlook = rainOutlook ?: return null
+            val minutes = outlook.firstRainInMinutes ?: return str(R.string.rain_dry)
+            val level = str(
+                when (outlook.level) {
+                    RainLevel.HEAVY -> R.string.rain_heavy
+                    RainLevel.MODERATE -> R.string.rain_moderate
+                    else -> R.string.rain_light
+                },
+            )
+            return if (minutes < 5) str(R.string.rain_now, level)
+            else str(R.string.rain_ahead, level, minutes, formatDistance((outlook.firstRainAtM ?: 0.0) - navigation.routeProgressM.takeIf { isNavigationActive }.let { it ?: 0.0 }))
+        }
+
+    val rainIsWet: Boolean get() = rainOutlook?.isDry == false
+
     fun clearRecentPlaces() {
         recentPlaces = emptyList()
         preferences.remove(RECENT_PLACES_KEY)
@@ -596,6 +677,7 @@ class AppModel(private val context: Context) {
     fun selectRoutePreview(id: String) {
         if (routePreviewCandidates.none { it.id == id }) return
         selectedRoutePreviewId = id
+        checkRainForPreview()
         navigationFailure = null
     }
 
@@ -657,6 +739,7 @@ class AppModel(private val context: Context) {
                 routePreviewOrigin = origin
                 routePreviewFailure = null
                 isPlanningRoutePreview = false
+                checkRainForPreview()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -678,6 +761,9 @@ class AppModel(private val context: Context) {
     }
 
     private fun clearRoutePreviewState() {
+        rainJob?.cancel()
+        rainOutlook = null
+        isCheckingRain = false
         routePreviewGeneration += 1
         routePreviewJob?.cancel()
         routePreviewJob = null
@@ -735,6 +821,7 @@ class AppModel(private val context: Context) {
         isNavigationActive = started
         if (started) {
             if (voiceGuidance) speaker() // Text-to-speech takes a moment to start.
+            startRainLoop()
             NavigationForegroundService.start(context)
         } else {
             closeRuntime()
@@ -806,6 +893,7 @@ class AppModel(private val context: Context) {
     }
 
     private fun closeRuntime() {
+        stopRainLoop()
         runtime?.close()
         runtime = null
         voicePlanner.reset()
@@ -846,6 +934,7 @@ class AppModel(private val context: Context) {
         private const val RECENT_PLACES_KEY = "MotoGPS.RecentPlaces.v1"
         private const val VOICE_KEY = "voice-guidance-v1"
         private const val FAVORITES_KEY = "favorites-v1"
+        private const val RAIN_WARNING_MINUTES = 30
 
         fun deduplicated(places: List<PlaceSearchResult>): List<PlaceSearchResult> {
             val seen = HashSet<String>()

@@ -394,4 +394,14 @@
     <string name="gpx_needs_builtin">GPX-routes werken alleen met ingebouwde routes</string>
     <string name="gpx_route_subtitle">GPX-route · %1$s</string>
     <string name="gpx_join_route">Sluit aan op de GPX-route</string>
+    <string name="rain_radar">Buienradar</string>
+    <string name="rain_checking">Radar wordt bekeken…</string>
+    <string name="rain_dry">Droog onderweg, komende 2 uur</string>
+    <string name="rain_light">Lichte regen</string>
+    <string name="rain_moderate">Regen</string>
+    <string name="rain_heavy">Zware regen</string>
+    <string name="rain_now">%1$s nu</string>
+    <string name="rain_ahead">%1$s over %2$d min · over %3$s</string>
+    <string name="voice_rain_now">Regen in aantocht.</string>
+    <string name="voice_rain_ahead">Over ongeveer %1$d minuten regen op je route.</string>
 </resources>
