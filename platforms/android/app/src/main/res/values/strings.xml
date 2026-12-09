@@ -374,4 +374,5 @@
     <string name="avoid_motorways">Motorways</string>
     <string name="avoid_tolls">Tolls</string>
     <string name="avoid_ferries">Ferries</string>
+    <string name="internet">Internet</string>
 </resources>

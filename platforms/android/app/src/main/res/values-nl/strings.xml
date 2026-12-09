@@ -373,4 +373,5 @@
     <string name="avoid_motorways">Snelwegen</string>
     <string name="avoid_tolls">Tolwegen</string>
     <string name="avoid_ferries">Veerponten</string>
+    <string name="internet">Internet</string>
 </resources>

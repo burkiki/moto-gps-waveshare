@@ -531,8 +531,9 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
                 )
                 SectionDivider()
                 StatusRow(
-                    str(R.string.traffic),
-                    Icons.Default.DirectionsCar,
+                    // Built-in routes have no traffic feed: this row is just the connection.
+                    str(if (model.isBuiltinRouting) R.string.internet else R.string.traffic),
+                    if (model.isBuiltinRouting) Icons.Outlined.Language else Icons.Default.DirectionsCar,
                     when {
                         model.isDemoActive -> str(R.string.demo_running_short)
                         nav.trafficRequestInFlight -> str(R.string.updating)
