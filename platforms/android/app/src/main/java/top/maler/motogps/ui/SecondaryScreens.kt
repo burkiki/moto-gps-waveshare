@@ -61,6 +61,16 @@ import kotlinx.coroutines.launch
 import top.maler.motogps.app.AppModel
 import top.maler.motogps.ble.BleDeviceSnapshot
 import top.maler.motogps.location.SearchLocationStatus
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.LocalGasStation
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.runtime.LaunchedEffect
+import java.text.DateFormat
+import java.util.Date
+import top.maler.motogps.nav.Ride
+import top.maler.motogps.nav.formatDistance
+import top.maler.motogps.nav.formatDuration
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -300,6 +310,41 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
                     )
                 }
             }
+            if (model.isBuiltinRouting) {
+                section("ride-aids", header = str(R.string.ride_aids), footer = str(R.string.ride_aids_footer)) {
+                    var range by remember { mutableStateOf(model.fuelRange.tankRangeKm.takeIf { it > 0 }?.toString().orEmpty()) }
+                    OutlinedTextField(
+                        value = range,
+                        onValueChange = { value ->
+                            range = value.filter(Char::isDigit).take(4)
+                            model.changeTankRange(range.toIntOrNull() ?: 0)
+                        },
+                        label = { Text(str(R.string.tank_range_km)) },
+                        placeholder = { Text(str(R.string.tank_range_placeholder)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("tank-range-field"),
+                    )
+                    SectionDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(Icons.Outlined.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(str(R.string.speed_cameras))
+                            Text(str(R.string.speed_cameras_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = model.speedCameraWarnings,
+                            onCheckedChange = model::changeSpeedCameraWarnings,
+                            modifier = Modifier.semantics { contentDescription = str(R.string.speed_cameras) },
+                        )
+                    }
+                }
+            }
             section("address", header = str(R.string.gateway_address), footer = str(R.string.gateway_address_footer)) {
                 OutlinedTextField(
                     value = address,
@@ -356,6 +401,47 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
     }
 }
 
+// ------------------------------------------------------------- ride log
+
+@Composable
+fun RidesScreen(model: AppModel, onExport: (Ride) -> Unit, onBack: () -> Unit) {
+    LaunchedEffect(Unit) { model.loadRides() }
+    DetailScaffold(str(R.string.ride_log), onBack) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            if (model.rides.isEmpty()) {
+                section("empty") { BodyText(str(R.string.ride_log_empty)) }
+            }
+            model.rides.forEach { ride ->
+                section("ride-${ride.id}") {
+                    val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ride.startedAtMs))
+                    ActionRow(ride.name, Icons.Outlined.Timeline, subtitle = date, showChevron = false)
+                    SectionDivider()
+                    BodyText(
+                        str(
+                            R.string.ride_summary,
+                            formatDistance(ride.distanceM),
+                            formatDuration(ride.movingS),
+                            ride.averageMovingKph.toInt(),
+                            ride.maxSpeedKph.toInt(),
+                        ),
+                    )
+                    SectionDivider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { onExport(ride) }) {
+                            Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(" " + str(R.string.gpx_export))
+                        }
+                        TextButton(onClick = { model.deleteRide(ride) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MotoColors.Red, modifier = Modifier.size(18.dp))
+                            Text(" " + str(R.string.delete), color = MotoColors.Red)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------- data use
 
 @Composable
@@ -368,6 +454,10 @@ fun DataUseScreen(builtinRouting: Boolean, liveTraffic: Boolean = false, onBack:
                 if (builtinRouting) {
                     SectionDivider()
                     BodyText(str(R.string.privacy_weather_traffic) + if (liveTraffic) " " + str(R.string.privacy_tomtom) else "")
+                    SectionDivider()
+                    BodyText(str(R.string.privacy_open_meteo_overpass))
+                    SectionDivider()
+                    BodyText(str(R.string.privacy_ride_log))
                 }
                 SectionDivider()
                 BodyText(str(R.string.privacy_location_2))

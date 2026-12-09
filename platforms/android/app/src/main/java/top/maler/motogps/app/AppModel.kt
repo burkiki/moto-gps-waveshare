@@ -32,6 +32,18 @@ import top.maler.motogps.gateway.RainOutlook
 import top.maler.motogps.gateway.GpxException
 import top.maler.motogps.gateway.GpxTrack
 import top.maler.motogps.nav.GpxRoutePlanner
+import top.maler.motogps.gateway.RoundTripPlanner
+import top.maler.motogps.gateway.RoundTripRequest
+import top.maler.motogps.gateway.RouteWeather
+import top.maler.motogps.gateway.WeatherOutlook
+import top.maler.motogps.gateway.SpeedCamera
+import top.maler.motogps.gateway.SpeedCameraAlerts
+import top.maler.motogps.gateway.SpeedCameras
+import top.maler.motogps.nav.FuelRange
+import top.maler.motogps.nav.Ride
+import top.maler.motogps.nav.RideRecorder
+import top.maler.motogps.nav.RideStore
+import java.io.File
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import top.maler.motogps.BuildConfig
@@ -424,6 +436,7 @@ class AppModel(private val context: Context) {
         if (selectedPlace?.name != query) {
             selectedPlace = null
             gpxRoute = null
+        roundTrip = null
         stopover = null
         stopReached = false
         fuelStops = emptyList()
@@ -445,6 +458,7 @@ class AppModel(private val context: Context) {
         placeSearchFailure = null
         navigationFailure = null
         gpxRoute = null
+        roundTrip = null
         stopover = null
         stopReached = false
         fuelStops = emptyList()
@@ -461,6 +475,7 @@ class AppModel(private val context: Context) {
         destinationQuery = ""
         selectedPlace = null
         gpxRoute = null
+        roundTrip = null
         stopover = null
         stopReached = false
         fuelStops = emptyList()
@@ -530,7 +545,8 @@ class AppModel(private val context: Context) {
             isSearchingPlaces = false
             placeResults = emptyList()
             navigationFailure = null
-            gpxRoute = GpxRoutePlanner(client, track) { routeAvoidance }
+            roundTrip = null
+            gpxRoute = GpxRoutePlanner(client, track, { routeAvoidance })
             val end = track.points.last()
             selectedPlace = PlaceSearchResult(
                 id = "gpx:${track.name.hashCode()}:${track.points.size}",
@@ -569,6 +585,256 @@ class AppModel(private val context: Context) {
         }
     }.getOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "GPX"
 
+
+    // ------------------------------------------------------------- round trip
+
+    /** Set while the destination is a loop back to the start. */
+    var roundTrip by mutableStateOf<RoundTripRequest?>(null)
+        private set
+
+    fun planRoundTrip(durationMin: Int, directionDeg: Double?) {
+        if (isNavigationActive || isUpdatingGateway) return
+        if (gatewayClient !is DirectOsmClient) {
+            routePreviewFailure = str(R.string.round_trip_needs_builtin)
+            return
+        }
+        placeSearchJob?.cancel()
+        isSearchingPlaces = false
+        placeResults = emptyList()
+        placeSearchFailure = null
+        navigationFailure = null
+        gpxRoute = null
+        stopover = null
+        stopReached = false
+        fuelStops = emptyList()
+        roundTrip = RoundTripRequest(durationMin, directionDeg)
+        val name = str(R.string.round_trip_name, formatDuration(durationMin * 60L))
+        selectedPlace = PlaceSearchResult(
+            id = "roundtrip:$durationMin:${directionDeg ?: "any"}:${System.currentTimeMillis()}",
+            name = name,
+            displayArea = str(R.string.round_trip_subtitle),
+            location = searchLocation.latestPoint ?: WGS84Point(longitudeDeg = 0.0, latitudeDeg = 0.0),
+        )
+        destinationQuery = name
+        planRoutePreview()
+    }
+
+    // ------------------------------------------------------------- wind and temperature
+
+    var weatherOutlook by mutableStateOf<WeatherOutlook?>(null)
+        private set
+    private val routeWeather = RouteWeather()
+    private var weatherJob: Job? = null
+    private var weatherAnnounced = false
+
+    private fun checkWeather(plan: RoutePlan) {
+        weatherJob?.cancel()
+        weatherOutlook = null
+        weatherJob = scope.launch {
+            val outlook = runCatching { routeWeather.alongRoute(plan) }.getOrNull()
+            if (selectedRoutePreview?.route?.routeId == plan.routeId) weatherOutlook = outlook
+        }
+    }
+
+    private fun refreshRideWeather(plan: RoutePlan, progressM: Double, remainingS: Long?) {
+        weatherJob?.cancel()
+        weatherJob = scope.launch {
+            val outlook = runCatching { routeWeather.alongRoute(plan, progressM, remainingS) }.getOrNull() ?: return@launch
+            weatherOutlook = outlook
+            if (!weatherAnnounced && outlook.hasWarning && voiceGuidance) {
+                weatherAnnounced = true
+                speaker().speak(
+                    if (outlook.slipperyRisk) str(R.string.voice_slippery, outlook.minimumC.toInt())
+                    else str(R.string.voice_cross_wind, outlook.maximumCrossGustKph.toInt()),
+                )
+            }
+        }
+    }
+
+    /** Temperature and gusts along the route, plus any warning. */
+    val weatherText: String?
+        get() {
+            val w = weatherOutlook ?: return null
+            val low = Math.round(w.minimumC).toInt()
+            val high = Math.round(w.maximumC).toInt()
+            val temperature = if (low == high) "$low °C" else "$low–$high °C"
+            val base = str(R.string.weather_summary, temperature, w.maximumGustKph.toInt())
+            val warnings = listOfNotNull(
+                str(R.string.weather_slippery).takeIf { w.slipperyRisk },
+                str(R.string.weather_cross_wind, w.maximumCrossGustKph.toInt()).takeIf { w.strongCrossWind },
+            )
+            return (listOf(base) + warnings).joinToString(" · ")
+        }
+
+    val weatherIsWarning: Boolean get() = weatherOutlook?.hasWarning == true
+
+    // ------------------------------------------------------------- speed cameras
+
+    var speedCameraWarnings by mutableStateOf(preferences.getString(SPEED_CAMERA_KEY) != "off")
+        private set
+    var speedCameraList by mutableStateOf<List<SpeedCamera>>(emptyList())
+        private set
+    /** False when the camera map could not be loaded for this route. */
+    var speedCamerasLoaded by mutableStateOf(true)
+        private set
+    private val speedCameraSource = SpeedCameras()
+    private val speedCameraAlerts = SpeedCameraAlerts()
+    private var speedCameraRouteId: String? = null
+    private var speedCameraJob: Job? = null
+
+    fun changeSpeedCameraWarnings(enabled: Boolean) {
+        speedCameraWarnings = enabled
+        preferences.putString(SPEED_CAMERA_KEY, if (enabled) "on" else "off")
+        if (!enabled) {
+            speedCameraJob?.cancel()
+            speedCameraList = emptyList()
+            speedCameraRouteId = null
+        }
+    }
+
+    private fun watchSpeedCameras(snapshot: NavCoreSnapshot, runtime: SharedNavigationRuntime) {
+        if (!speedCameraWarnings || !isBuiltinRouting) return
+        val plan = runtime.activePlan ?: return
+        if (plan.routeId != speedCameraRouteId) {
+            speedCameraRouteId = plan.routeId
+            speedCameraJob?.cancel()
+            // Offsets belong to one route: a reroute starts counting again.
+            speedCameraList = emptyList()
+            speedCameraJob = scope.launch {
+                val result = runCatching { speedCameraSource.alongRoute(plan) }
+                if (speedCameraRouteId != plan.routeId) return@launch
+                speedCamerasLoaded = result.isSuccess
+                speedCameraList = result.getOrNull().orEmpty()
+            }
+            return
+        }
+        if (snapshot.stateName != "navigating") return
+        speedCameraAlerts.due(speedCameraList, snapshot.routeProgressM, snapshot.speedMps * 3.6)?.let { camera ->
+            if (voiceGuidance) {
+                speaker().speak(camera.maxSpeedKph?.let { str(R.string.voice_speed_camera_limit, it) } ?: str(R.string.voice_speed_camera))
+            }
+        }
+    }
+
+    /** "Speed camera in 1.2 km (80)", for the ride screen. */
+    val speedCameraText: String?
+        get() {
+            if (!speedCameraWarnings || !isNavigationActive) return null
+            val next = speedCameraAlerts.next(speedCameraList, navigation.routeProgressM)
+                ?: return if (!speedCamerasLoaded) str(R.string.speed_camera_unavailable) else null
+            val distance = formatDistance((next.offsetM - navigation.routeProgressM).coerceAtLeast(0.0))
+            return next.maxSpeedKph?.let { str(R.string.speed_camera_next_limit, distance, it) } ?: str(R.string.speed_camera_next, distance)
+        }
+
+    // ------------------------------------------------------------- fuel range
+
+    var fuelRange by mutableStateOf(
+        FuelRange(
+            preferences.getString(TANK_RANGE_KEY)?.toIntOrNull() ?: 0,
+            preferences.getString(SINCE_FILL_KEY)?.toDoubleOrNull() ?: 0.0,
+        ),
+    )
+        private set
+    private var fuelLowAnnounced = false
+    private var savedSinceFillM = fuelRange.sinceFillM
+
+    fun changeTankRange(km: Int) {
+        fuelRange = fuelRange.copy(tankRangeKm = km.coerceIn(0, 2000))
+        preferences.putString(TANK_RANGE_KEY, fuelRange.tankRangeKm.toString())
+    }
+
+    /** The rider has filled the tank. */
+    fun filledUp() {
+        fuelRange = fuelRange.copy(sinceFillM = 0.0)
+        saveSinceFill()
+        fuelLowAnnounced = false
+    }
+
+    private fun addRidden(stepM: Double) {
+        if (stepM <= 0 || !fuelRange.enabled) return
+        fuelRange = fuelRange.copy(sinceFillM = fuelRange.sinceFillM + stepM)
+        if (fuelRange.sinceFillM - savedSinceFillM >= 500) saveSinceFill()
+        if (fuelRange.isLow && !fuelLowAnnounced) {
+            fuelLowAnnounced = true
+            if (voiceGuidance) speaker().speak(str(R.string.voice_fuel_low, fuelRange.remainingKm.toInt()))
+            if (canSearchFuel && stopover == null && fuelStops.isEmpty() && !isSearchingFuel) searchFuel()
+        }
+    }
+
+    private fun saveSinceFill() {
+        savedSinceFillM = fuelRange.sinceFillM
+        preferences.putString(SINCE_FILL_KEY, fuelRange.sinceFillM.toInt().toString())
+    }
+
+    val fuelRangeText: String?
+        get() = if (!fuelRange.enabled) null else str(R.string.fuel_range_left, fuelRange.remainingKm.toInt())
+
+    // ------------------------------------------------------------- ride log
+
+    private val rideStore = RideStore(File(context.filesDir, "rides"))
+    var rides by mutableStateOf<List<Ride>>(emptyList())
+        private set
+    private var rideRecorder: RideRecorder? = null
+    private var rideName = ""
+    private var rideSavedAtMs = 0L
+
+    fun loadRides() {
+        scope.launch { rides = withContext(Dispatchers.IO) { rideStore.list() } }
+    }
+
+    fun deleteRide(ride: Ride) {
+        scope.launch {
+            withContext(Dispatchers.IO) { rideStore.delete(ride.id) }
+            rides = rides.filter { it.id != ride.id }
+        }
+    }
+
+    fun exportRide(ride: Ride, uri: Uri) {
+        scope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(ride.toGpx().toByteArray()) } ?: error("no output")
+                }
+            }.isSuccess
+            if (!ok) navigationFailure = str(R.string.gpx_export_failed)
+        }
+    }
+
+    private fun startRideLog() {
+        rideRecorder = RideRecorder()
+        rideName = activeDestinationName
+        rideSavedAtMs = System.currentTimeMillis()
+    }
+
+    private fun recordRide(snapshot: NavCoreSnapshot) {
+        if (!snapshot.hasUsableFix || snapshot.gnssStale) return
+        val point = WGS84Point(longitudeDeg = snapshot.positionLongitudeDeg, latitudeDeg = snapshot.positionLatitudeDeg)
+        val step = rideRecorder?.add(point, snapshot.speedMps, snapshot.horizontalAccuracyM) ?: 0.0
+        addRidden(step)
+        // Save now and then, so a crash or a killed app loses at most two minutes.
+        val now = System.currentTimeMillis()
+        if (now - rideSavedAtMs > 120_000) {
+            rideSavedAtMs = now
+            saveRide(final = false)
+        }
+    }
+
+    private fun finishRideLog() {
+        saveRide(final = true)
+        rideRecorder = null
+        saveSinceFill()
+    }
+
+    private fun saveRide(final: Boolean) {
+        val recorder = rideRecorder ?: return
+        if (recorder.isEmpty) return
+        val ride = recorder.finish(rideName)
+        scope.launch {
+            withContext(Dispatchers.IO) { runCatching { rideStore.save(ride) } }
+            if (final) rides = listOf(ride) + rides.filter { it.id != ride.id }
+        }
+    }
+
     // ------------------------------------------------------------- rain radar
 
     var rainOutlook by mutableStateOf<RainOutlook?>(null)
@@ -579,12 +845,14 @@ class AppModel(private val context: Context) {
     private var rainJob: Job? = null
     private var rainLoopJob: Job? = null
     private var rainAnnounced = false
+    private var rainChecks = 0
 
     private fun checkRainForPreview() {
         val plan = selectedRoutePreview?.route ?: return
         rainJob?.cancel()
         isCheckingRain = true
         rainOutlook = null
+        checkWeather(plan)
         rainJob = scope.launch {
             val outlook = runCatching { rainForecast.alongRoute(plan) }.getOrNull()
             if (selectedRoutePreview?.route?.routeId == plan.routeId) {
@@ -598,6 +866,8 @@ class AppModel(private val context: Context) {
     private fun startRainLoop() {
         rainLoopJob?.cancel()
         rainAnnounced = false
+        rainChecks = 0
+        weatherAnnounced = false
         rainLoopJob = scope.launch {
             delay(20_000) // Let the first route arrive.
             while (true) {
@@ -609,6 +879,7 @@ class AppModel(private val context: Context) {
                         rainForecast.alongRoute(plan, nav.routeProgressM, nav.remainingDurationS.takeIf { it > 0 })
                     }.getOrNull()
                     rainOutlook = outlook
+                    if (rainChecks++ % 3 == 0) refreshRideWeather(plan, nav.routeProgressM, nav.remainingDurationS.takeIf { it > 0 })
                     val minutes = outlook?.firstRainInMinutes
                     if (!rainAnnounced && minutes != null && minutes <= RAIN_WARNING_MINUTES && voiceGuidance) {
                         rainAnnounced = true
@@ -626,6 +897,8 @@ class AppModel(private val context: Context) {
         rainLoopJob?.cancel()
         rainLoopJob = null
         rainOutlook = null
+        weatherJob?.cancel()
+        weatherOutlook = null
     }
 
     /** One line for the route and ride screens, or null when there is no radar here. */
@@ -701,7 +974,7 @@ class AppModel(private val context: Context) {
     var stopReached by mutableStateOf(false)
         private set
 
-    val canSearchFuel: Boolean get() = hasLiveTraffic && !isDemoActive
+    val canSearchFuel: Boolean get() = hasLiveTraffic && !isDemoActive && (roundTrip == null || isNavigationActive)
 
     fun searchFuel() {
         val client = gatewayClient as? DirectOsmClient ?: return
@@ -890,8 +1163,10 @@ class AppModel(private val context: Context) {
         routePreviewJob = scope.launch {
             try {
                 planningStep = PlanningStep.ROUTES
+                val loop = roundTrip
                 val routes = stopover?.let { listOf(it.plan(request)) }
                     ?: gpxRoute?.let { listOf(it.plan(origin)) }
+                    ?: if (loop != null && client is DirectOsmClient) RoundTripPlanner(client).plan(origin, loop, routeAvoidance) else null
                     ?: (client as? DirectOsmClient)?.let { osm ->
                         val plain = osm.routeOptionsWithoutTraffic(request)
                         if (hasLiveTraffic) planningStep = PlanningStep.TRAFFIC
@@ -906,6 +1181,8 @@ class AppModel(private val context: Context) {
                     failRoutePreview(str(R.string.amap_no_route))
                     return@launch
                 }
+                // A loop ends where it starts: wherever the rider is now.
+                if (loop != null) selectedPlace = current.copy(location = origin)
                 routePreviewCandidates = candidates
                 selectedRoutePreviewId = first.id
                 routePreviewOrigin = origin
@@ -933,6 +1210,8 @@ class AppModel(private val context: Context) {
     }
 
     private fun clearRoutePreviewState() {
+        weatherJob?.cancel()
+        weatherOutlook = null
         rainJob?.cancel()
         rainOutlook = null
         isCheckingRain = false
@@ -978,10 +1257,16 @@ class AppModel(private val context: Context) {
         routePreviewJob?.cancel()
         routePreviewJob = null
         surroundingMap.reset()
+        if (roundTrip != null && client is DirectOsmClient) {
+            // Off the loop, rejoin it a little ahead instead of heading straight home.
+            val points = preview.route.polyline.map { WGS84Point(longitudeDeg = it.longitudeDeg, latitudeDeg = it.latitudeDeg) }
+            gpxRoute = GpxRoutePlanner(client, GpxTrack(place.name, points, dense = true), { routeAvoidance }, basePlan = preview.route)
+        }
         val live = stopover ?: baseRouteProvider(client)
         val started = launchRuntime(client, place, preview.route, origin, live)
         isNavigationActive = started
         if (started) {
+            startRideLog()
             if (voiceGuidance) speaker() // Text-to-speech takes a moment to start.
             NavigationForegroundService.start(context)
         } else {
@@ -1041,6 +1326,7 @@ class AppModel(private val context: Context) {
     }
 
     fun stopNavigation() {
+        finishRideLog()
         closeRuntime()
         isNavigationActive = false
         isDemoActive = false
@@ -1082,6 +1368,10 @@ class AppModel(private val context: Context) {
 
     private fun closeRuntime() {
         stopRainLoop()
+        speedCameraList = emptyList()
+        speedCameraRouteId = null
+        speedCameraJob?.cancel()
+        speedCameraAlerts.reset()
         runtime?.close()
         runtime = null
         voicePlanner.reset()
@@ -1096,9 +1386,16 @@ class AppModel(private val context: Context) {
                 bluetooth.sendNavigationSnapshot(snapshot)
                 stopover?.let { stop ->
                     stop.observe(snapshot)
-                    if (stop.reached != stopReached) stopReached = stop.reached
+                    if (stop.reached != stopReached) {
+                        stopReached = stop.reached
+                        if (stop.reached) filledUp()
+                    }
                 }
                 voicePlanner.next(snapshot, runtime.activePlan)?.let { if (voiceGuidance) speaker().speak(it) }
+                if (!isDemoActive) {
+                    recordRide(snapshot)
+                    watchSpeedCameras(snapshot, runtime)
+                }
                 if (snapshot.hasRouteView) {
                     surroundingMap.update(snapshot.routeViewOriginLatitudeDeg, snapshot.routeViewOriginLongitudeDeg)
                 }
@@ -1128,6 +1425,9 @@ class AppModel(private val context: Context) {
         private const val FAVORITES_KEY = "favorites-v1"
         private const val RAIN_WARNING_MINUTES = 30
         private const val TOMTOM_KEY = "tomtom-key-v1"
+        private const val SPEED_CAMERA_KEY = "speed-cameras-v1"
+        private const val TANK_RANGE_KEY = "tank-range-km-v1"
+        private const val SINCE_FILL_KEY = "fuel-since-fill-m-v1"
 
         fun deduplicated(places: List<PlaceSearchResult>): List<PlaceSearchResult> {
             val seen = HashSet<String>()

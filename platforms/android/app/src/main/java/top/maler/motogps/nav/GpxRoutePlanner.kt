@@ -25,10 +25,12 @@ class GpxRoutePlanner(
     private val client: DirectOsmClient,
     val track: GpxTrack,
     private val avoidance: () -> RouteAvoidance = { RouteAvoidance() },
+    /** A ride already on the road network (a round trip): skips map matching. */
+    basePlan: RoutePlan? = null,
 ) : NavigationRouteProviding {
     private val lock = Mutex()
-    private var trackPlan: RoutePlan? = null
-    private var cumulativeM = DoubleArray(0)
+    private var trackPlan: RoutePlan? = basePlan
+    private var cumulativeM = basePlan?.let(::scaledCumulative) ?: DoubleArray(0)
     private var joinIndex = 0
     private var current: RoutePlan? = null
 

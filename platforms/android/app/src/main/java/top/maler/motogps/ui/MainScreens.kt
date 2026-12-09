@@ -50,6 +50,16 @@ import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Loop
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import top.maler.motogps.model.RoadStyle
+import top.maler.motogps.nav.formatDuration
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Work
 import top.maler.motogps.app.FavoriteSlot
@@ -112,6 +122,7 @@ class ScreenActions(
     val requestLocation: () -> Unit,
     val importGpx: () -> Unit = {},
     val exportGpx: () -> Unit = {},
+    val openRides: () -> Unit = {},
 )
 
 // ------------------------------------------------------------- home
@@ -239,6 +250,7 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                         }
                     }
                 }
+                if (model.isBuiltinRouting) roundTripSection(model)
                 section("tools", footer = str(R.string.tools_footer)) {
                     DeviceSummaryRow(model, actions.openDevice)
                     SectionDivider()
@@ -257,6 +269,8 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                         subtitle = str(R.string.maps_offline_subtitle),
                         onClick = actions.openMaps,
                     )
+                    SectionDivider()
+                    ActionRow(str(R.string.ride_log), Icons.Outlined.Timeline, subtitle = str(R.string.ride_log_subtitle), onClick = actions.openRides)
                     SectionDivider()
                     ActionRow(
                         str(R.string.connect_action_camera),
@@ -362,12 +376,17 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                     SectionDivider()
                     StatusRow(str(R.string.rain_radar), Icons.Outlined.WaterDrop, rain, if (model.rainIsWet) MotoColors.Red else MotoColors.Green)
                 }
+                model.weatherText?.let { weather ->
+                    SectionDivider()
+                    StatusRow(str(R.string.weather_along_route), Icons.Outlined.Air, weather, if (model.weatherIsWarning) MotoColors.Orange else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (model.hasRoutePreview) {
                     SectionDivider()
                     ActionRow(str(R.string.gpx_export), Icons.Outlined.FileDownload, onClick = actions.exportGpx)
                 }
-                if (model.gpxRoute == null) SectionDivider()
-                if (model.gpxRoute == null) FlowRow(
+                val canSave = model.gpxRoute == null && model.roundTrip == null
+                if (canSave) SectionDivider()
+                if (canSave) FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("save-favorite"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -400,6 +419,8 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         AvoidChip(str(R.string.avoid_tolls), avoid.tolls) { model.changeRouteAvoidance(avoid.copy(tolls = it)) }
                         AvoidChip(str(R.string.avoid_ferries), avoid.ferries) { model.changeRouteAvoidance(avoid.copy(ferries = it)) }
                     }
+                    SectionDivider()
+                    RoadStyleChips(model)
                     SectionDivider()
                     VoiceGuidanceRow(model)
                 }
@@ -628,6 +649,65 @@ private fun LazyListScope.fuelSection(model: AppModel) {
     }
 }
 
+/** Single choice: which roads a route (and a round trip) prefers. */
+@Composable
+private fun RoadStyleChips(model: AppModel) {
+    val avoid = model.routeAvoidance
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("road-style")) {
+        Text(str(R.string.road_style), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RoadStyle.entries.forEach { style ->
+                AvoidChip(roadStyleName(style), avoid.roadStyle == style) { model.changeRouteAvoidance(avoid.copy(roadStyle = style)) }
+            }
+        }
+    }
+}
+
+private fun roadStyleName(style: RoadStyle): String = str(
+    when (style) {
+        RoadStyle.FAST -> R.string.road_style_fast
+        RoadStyle.MAIN -> R.string.road_style_main
+        RoadStyle.QUIET -> R.string.road_style_quiet
+    },
+)
+
+private val ROUND_TRIP_MINUTES = listOf(60, 90, 120, 180)
+private val ROUND_TRIP_DIRECTIONS: List<Pair<Int, Double?>> = listOf(
+    R.string.direction_any to null,
+    R.string.direction_n to 0.0, R.string.direction_ne to 45.0, R.string.direction_e to 90.0, R.string.direction_se to 135.0,
+    R.string.direction_s to 180.0, R.string.direction_sw to 225.0, R.string.direction_w to 270.0, R.string.direction_nw to 315.0,
+)
+
+/** "Ride about this long, that way, and come back." */
+private fun LazyListScope.roundTripSection(model: AppModel) {
+    section("round-trip", header = str(R.string.round_trip), footer = str(R.string.round_trip_footer)) {
+        var minutes by rememberSaveable { mutableStateOf(90) }
+        var direction by rememberSaveable { mutableStateOf(0) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("round-trip"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(str(R.string.round_trip_duration), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ROUND_TRIP_MINUTES.forEach { value ->
+                    AvoidChip(formatDuration(value * 60L), minutes == value) { minutes = value }
+                }
+            }
+            Text(str(R.string.round_trip_direction), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ROUND_TRIP_DIRECTIONS.forEachIndexed { index, (label, _) ->
+                    AvoidChip(str(label), direction == index) { direction = index }
+                }
+            }
+        }
+        SectionDivider()
+        RoadStyleChips(model)
+        SectionDivider()
+        ActionRow(
+            str(R.string.round_trip_plan),
+            Icons.Outlined.Loop,
+            onClick = { model.planRoundTrip(minutes, ROUND_TRIP_DIRECTIONS[direction].second) },
+        )
+    }
+}
+
 @Composable
 private fun VoiceGuidanceRow(model: AppModel) {
     Row(
@@ -713,6 +793,25 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
                 model.rainText?.let { rain ->
                     SectionDivider()
                     StatusRow(str(R.string.rain_radar), Icons.Outlined.WaterDrop, rain, if (model.rainIsWet) MotoColors.Red else MotoColors.Green)
+                }
+                model.weatherText?.let { weather ->
+                    SectionDivider()
+                    StatusRow(str(R.string.weather_along_route), Icons.Outlined.Air, weather, if (model.weatherIsWarning) MotoColors.Orange else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                model.speedCameraText?.let { camera ->
+                    SectionDivider()
+                    StatusRow(str(R.string.speed_cameras), Icons.Outlined.Speed, camera)
+                }
+                model.fuelRangeText?.let { range ->
+                    SectionDivider()
+                    ActionRow(
+                        str(R.string.fuel_range),
+                        Icons.Outlined.LocalGasStation,
+                        subtitle = range,
+                        iconTint = if (model.fuelRange.isLow) MotoColors.Red else MaterialTheme.colorScheme.primary,
+                        showChevron = false,
+                        trailing = { TextButton(onClick = model::filledUp) { Text(str(R.string.fuel_filled_up)) } },
+                    )
                 }
                 SectionDivider()
                 StatusRow(str(R.string.surrounding_map), Icons.Outlined.Map, model.surroundingMap.statusText)

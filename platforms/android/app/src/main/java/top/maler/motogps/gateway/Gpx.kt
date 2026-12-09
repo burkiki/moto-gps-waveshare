@@ -110,7 +110,7 @@ object Gpx {
         return 6_371_000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
     }
 
-    private fun escape(text: String) =
+    internal fun escape(text: String) =
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     private fun Element.childElements(): List<Element> =

@@ -40,6 +40,7 @@ import top.maler.motogps.model.RouteEnvelope
 import top.maler.motogps.model.RouteManeuver
 import top.maler.motogps.model.RoutePlan
 import top.maler.motogps.model.RouteRequest
+import top.maler.motogps.model.RoadStyle
 import top.maler.motogps.model.SpeedLimitSpan
 import top.maler.motogps.model.WGS84Point
 
@@ -138,6 +139,27 @@ class DirectOsmClient(
             fetchRoutes(RouteRequest(requestId = 1, origin = origin, destination = destination, avoid = avoid), alternates = 0),
             clock(), maximumRoutes = 1, avoid = avoid,
         ).first()
+
+    /**
+     * A loop from [origin] through [waypoints] and back. "through" points
+     * forbid a U-turn there, so the loop does not dead-end into a spur.
+     */
+    suspend fun loop(origin: WGS84Point, waypoints: List<WGS84Point>, avoid: RouteAvoidance): RoutePlan {
+        fun location(point: WGS84Point, type: String) = buildJsonObject {
+            put("lat", point.latitudeDeg); put("lon", point.longitudeDeg); put("type", type)
+        }
+        val body = buildJsonObject {
+            put("locations", buildJsonArray {
+                add(location(origin, "break"))
+                waypoints.forEach { add(location(it, "through")) }
+                add(location(origin, "break"))
+            })
+            put("costing", "motorcycle")
+            costingOptions(avoid)?.let { put("costing_options", it) }
+            put("directions_options", directionsOptions())
+        }
+        return parseValhallaRoutes(postJson("/route", body, ROUTE_TIMEOUT_S), clock(), maximumRoutes = 1, avoid = avoid).first()
+    }
 
     private fun directionsOptions() = buildJsonObject {
         put("units", "kilometers")
@@ -450,7 +472,7 @@ class DirectOsmClient(
             return merged
         }
 
-        private fun haversineM(a: WGS84Point, b: WGS84Point): Double {
+        internal fun haversineM(a: WGS84Point, b: WGS84Point): Double {
             val dLat = Math.toRadians(b.latitudeDeg - a.latitudeDeg)
             val dLon = Math.toRadians(b.longitudeDeg - a.longitudeDeg)
             val h = sin(dLat / 2).let { it * it } +
@@ -491,12 +513,17 @@ class DirectOsmClient(
 
         /** Valhalla motorcycle costing: 0 = avoid as far as possible, 0.5 = default. */
         internal fun costingOptions(avoid: RouteAvoidance): JsonObject? {
-            if (!avoid.motorways && !avoid.tolls && !avoid.ferries) return null
+            if (!avoid.avoidsMotorways && !avoid.tolls && !avoid.ferries) return null
             return buildJsonObject {
                 put("motorcycle", buildJsonObject {
-                    if (avoid.motorways) put("use_highways", 0.0)
+                    if (avoid.avoidsMotorways) put("use_highways", 0.0)
                     if (avoid.tolls) put("use_tolls", 0.0)
                     if (avoid.ferries) put("use_ferry", 0.0)
+                    if (avoid.roadStyle == RoadStyle.QUIET) {
+                        // Caps the speed Valhalla counts on: fast main roads lose their edge.
+                        put("top_speed", 80)
+                        put("use_primary", 0.0)
+                    }
                 })
             }
         }
@@ -589,7 +616,7 @@ class DirectOsmClient(
             fun respects(trip: JsonObject): Boolean {
                 val summary = trip["summary"].obj() ?: return true
                 fun flag(name: String) = (summary[name] as? JsonPrimitive)?.content == "true"
-                return !(avoid.motorways && flag("has_highway")) && !(avoid.tolls && flag("has_toll")) &&
+                return !(avoid.avoidsMotorways && flag("has_highway")) && !(avoid.tolls && flag("has_toll")) &&
                     !(avoid.ferries && flag("has_ferry"))
             }
             val trips = all.filter(::respects).ifEmpty { all.take(1) }.take(maximumRoutes)
