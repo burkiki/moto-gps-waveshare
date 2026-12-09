@@ -34,6 +34,7 @@ import top.maler.motogps.model.ChinaCoordinateTransform
 import top.maler.motogps.model.GCJ02Point
 import top.maler.motogps.model.ManeuverType
 import top.maler.motogps.model.PlaceSearchResult
+import top.maler.motogps.model.RouteAvoidance
 import top.maler.motogps.model.RouteEnvelope
 import top.maler.motogps.model.RouteManeuver
 import top.maler.motogps.model.RoutePlan
@@ -56,13 +57,13 @@ class DirectOsmClient(
 ) : GatewayClient(GatewayConfiguration.BUILTIN_OSM, http) {
 
     override suspend fun route(request: RouteRequest): RouteEnvelope {
-        val routes = parseValhallaRoutes(fetchRoutes(request, alternates = 0), clock(), maximumRoutes = 1)
+        val routes = parseValhallaRoutes(fetchRoutes(request, alternates = 0), clock(), maximumRoutes = 1, avoid = request.avoid)
         return RouteEnvelope(requestId = request.requestId, route = routes.first())
     }
 
     override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
         val seen = HashSet<String>()
-        return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3)
+        return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
             .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
             .ifEmpty { throw GatewayException.InvalidResponse() }
     }
@@ -187,6 +188,7 @@ class DirectOsmClient(
         val body = buildJsonObject {
             put("locations", buildJsonArray { add(location(request.origin)); add(location(request.destination)) })
             put("costing", "motorcycle")
+            costingOptions(request.avoid)?.let { put("costing_options", it) }
             put("alternates", alternates)
             put("directions_options", buildJsonObject {
                 put("units", "kilometers")
@@ -242,6 +244,18 @@ class DirectOsmClient(
             "es" to "es-ES", "pt" to "pt-PT", "pl" to "pl-PL", "cs" to "cs-CZ", "da" to "da-DK",
             "sv" to "sv-SE", "nb" to "nb-NO", "fi" to "fi-FI", "zh" to "zh-CN",
         )
+
+        /** Valhalla motorcycle costing: 0 = avoid as far as possible, 0.5 = default. */
+        internal fun costingOptions(avoid: RouteAvoidance): JsonObject? {
+            if (!avoid.motorways && !avoid.tolls && !avoid.ferries) return null
+            return buildJsonObject {
+                put("motorcycle", buildJsonObject {
+                    if (avoid.motorways) put("use_highways", 0.0)
+                    if (avoid.tolls) put("use_tolls", 0.0)
+                    if (avoid.ferries) put("use_ferry", 0.0)
+                })
+            }
+        }
 
         internal fun valhallaLanguage(locale: Locale = Locale.getDefault()): String =
             VALHALLA_LANGUAGES[locale.language] ?: "en-US"
@@ -316,11 +330,25 @@ class DirectOsmClient(
             else -> ManeuverType.UNKNOWN
         }
 
-        internal fun parseValhallaRoutes(payload: JsonObject, generatedAtMs: Long, maximumRoutes: Int): List<RoutePlan> {
-            val trips = buildList {
+        internal fun parseValhallaRoutes(
+            payload: JsonObject,
+            generatedAtMs: Long,
+            maximumRoutes: Int,
+            avoid: RouteAvoidance = RouteAvoidance(),
+        ): List<RoutePlan> {
+            val all = buildList {
                 payload["trip"].obj()?.let(::add)
                 payload["alternates"].arr()?.forEach { alternate -> alternate.obj()?.get("trip").obj()?.let(::add) }
-            }.take(maximumRoutes)
+            }
+            // Valhalla treats avoidance as a strong preference, and alternatives
+            // can still use e.g. a motorway: drop those, unless nothing else is left.
+            fun respects(trip: JsonObject): Boolean {
+                val summary = trip["summary"].obj() ?: return true
+                fun flag(name: String) = (summary[name] as? JsonPrimitive)?.content == "true"
+                return !(avoid.motorways && flag("has_highway")) && !(avoid.tolls && flag("has_toll")) &&
+                    !(avoid.ferries && flag("has_ferry"))
+            }
+            val trips = all.filter(::respects).ifEmpty { all.take(1) }.take(maximumRoutes)
             if (trips.isEmpty()) throw GatewayException.Rejected("NO_ROUTE", "no route")
             return trips.map { parseTrip(it, generatedAtMs) }
         }

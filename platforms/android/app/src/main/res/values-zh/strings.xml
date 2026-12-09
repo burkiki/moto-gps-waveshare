@@ -369,4 +369,8 @@
     <string name="builtin_routing_footer">路线和搜索直接来自免费的 OpenStreetMap 服务（Valhalla 和 Photon），圆屏周边地图和离线地图来自 Protomaps 的 OpenStreetMap 数据，无需服务器。没有实时路况。在中国使用时，请在下方填写自建网关。</string>
     <string name="choose_route_footer_builtin">OpenStreetMap 摩托车路线（Valhalla）· 无实时路况，时间为估算</string>
     <string name="privacy_location_builtin">使用内置路线时，手机直接联系公共服务，不经过网关：搜索内容和附近位置发送给 PDOK（荷兰地址登记）和 Photon（OpenStreetMap 搜索），起终点发送给 Valhalla（路线规划），在线周边地图请求会向 Protomaps 透露所查看的区域。这些服务都不需要账号。</string>
+    <string name="route_avoid">避开</string>
+    <string name="avoid_motorways">高速公路</string>
+    <string name="avoid_tolls">收费道路</string>
+    <string name="avoid_ferries">轮渡</string>
 </resources>

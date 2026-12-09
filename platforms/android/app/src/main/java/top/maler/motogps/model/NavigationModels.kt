@@ -2,6 +2,7 @@ package top.maler.motogps.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** Raw platform GNSS output. Never passed to route matching without conversion. */
 @Serializable
@@ -41,7 +42,28 @@ data class RouteRequest(
     @SerialName("is_reroute") val isReroute: Boolean = false,
     @SerialName("previous_route_id") val previousRouteId: String? = null,
     @SerialName("destination_poi_id") val destinationPoiId: String? = null,
+    // Phone-side only: gateway protocol v1 rejects unknown keys, so this is
+    // never serialized. Built-in OpenStreetMap routing applies it.
+    @Transient val avoid: RouteAvoidance = RouteAvoidance(),
 )
+
+/** Road types the rider wants to avoid. Persisted as e.g. "motorways,tolls". */
+data class RouteAvoidance(
+    val motorways: Boolean = false,
+    val tolls: Boolean = false,
+    val ferries: Boolean = false,
+) {
+    fun encode(): String = listOfNotNull(
+        "motorways".takeIf { motorways }, "tolls".takeIf { tolls }, "ferries".takeIf { ferries },
+    ).joinToString(",")
+
+    companion object {
+        fun decode(value: String?): RouteAvoidance {
+            val parts = value.orEmpty().split(',').map(String::trim).toSet()
+            return RouteAvoidance("motorways" in parts, "tolls" in parts, "ferries" in parts)
+        }
+    }
+}
 
 @Serializable
 enum class ManeuverType {

@@ -184,4 +184,57 @@ class DirectOsmClientTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun avoidOptionsBecomeValhallaCostingOptions() {
+        assertNull(DirectOsmClient.costingOptions(top.maler.motogps.model.RouteAvoidance()))
+        val options = DirectOsmClient.costingOptions(top.maler.motogps.model.RouteAvoidance(motorways = true, ferries = true))!!
+        assertEquals("""{"motorcycle":{"use_highways":0.0,"use_ferry":0.0}}""", options.toString())
+        val avoid = top.maler.motogps.model.RouteAvoidance(motorways = true, tolls = true)
+        assertEquals(avoid, top.maler.motogps.model.RouteAvoidance.decode(avoid.encode()))
+        assertEquals(top.maler.motogps.model.RouteAvoidance(), top.maler.motogps.model.RouteAvoidance.decode(null))
+    }
+
+    @Test
+    fun avoidOptionsAreNeverSentToAGateway() {
+        val request = RouteRequest(
+            requestId = 7, origin = amsterdam, destination = utrecht,
+            avoid = top.maler.motogps.model.RouteAvoidance(motorways = true),
+        )
+        val json = gatewayJson.encodeToString(RouteRequest.serializer(), request)
+        assertTrue("avoid" !in json && "motorways" !in json)
+    }
+
+    @Test
+    fun reroutesKeepTheAvoidChoices() = runBlocking {
+        var seen: top.maler.motogps.model.RouteAvoidance? = null
+        val client = object : GatewayClient("https://example.invalid/") {
+            override suspend fun route(request: RouteRequest): top.maler.motogps.model.RouteEnvelope {
+                seen = request.avoid
+                throw GatewayException.InvalidResponse()
+            }
+        }
+        val provider = top.maler.motogps.nav.GatewayRouteProvider(client) { top.maler.motogps.model.RouteAvoidance(tolls = true) }
+        runCatching { provider.route(RouteRequest(requestId = 1, origin = amsterdam, destination = utrecht, isReroute = true)) }
+        assertEquals(top.maler.motogps.model.RouteAvoidance(tolls = true), seen)
+    }
+
+    @Test
+    fun alternativesThatBreakAvoidChoicesAreDropped() {
+        val payload = gatewayJson.parseToJsonElement(fixture("valhalla-route-amsterdam-utrecht.json")).jsonObject
+        val trip = payload["trip"]!!.jsonObject
+        fun withHighway(value: Boolean) = kotlinx.serialization.json.JsonObject(trip + ("summary" to kotlinx.serialization.json.JsonObject(
+            trip["summary"]!!.jsonObject + ("has_highway" to kotlinx.serialization.json.JsonPrimitive(value)),
+        )))
+        val mixed = kotlinx.serialization.json.JsonObject(mapOf(
+            "trip" to withHighway(false),
+            "alternates" to kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonObject(mapOf("trip" to withHighway(true))))),
+        ))
+        val avoid = top.maler.motogps.model.RouteAvoidance(motorways = true)
+        assertEquals(1, DirectOsmClient.parseValhallaRoutes(mixed, 0, 3, avoid).size)
+        assertEquals(2, DirectOsmClient.parseValhallaRoutes(mixed, 0, 3).size)
+        // Nothing respects the choice (e.g. only a motorway bridge exists): keep the best one.
+        val onlyMotorway = kotlinx.serialization.json.JsonObject(mapOf("trip" to withHighway(true)))
+        assertEquals(1, DirectOsmClient.parseValhallaRoutes(onlyMotorway, 0, 3, avoid).size)
+    }
 }

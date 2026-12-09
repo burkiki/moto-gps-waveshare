@@ -33,6 +33,7 @@ import top.maler.motogps.map.SurroundingMapStore
 import top.maler.motogps.media.MediaSessionController
 import top.maler.motogps.model.GCJ02Point
 import top.maler.motogps.model.PlaceSearchResult
+import top.maler.motogps.model.RouteAvoidance
 import top.maler.motogps.model.RouteRequest
 import top.maler.motogps.model.WGS84Point
 import top.maler.motogps.nav.DemoNavigationLocationSource
@@ -97,6 +98,22 @@ class AppModel(private val context: Context) {
     var displayPages by mutableStateOf(RoundDisplayPage.read(preferences.getString("round_display_pages_v1")))
         private set
     val cameras = top.maler.motogps.camera.ActionCameras(context, scope)
+    /** Motorways / tolls / ferries to avoid; used for previews and every reroute. */
+    var routeAvoidance by mutableStateOf(RouteAvoidance.decode(preferences.getString("route-avoid-v1")))
+        private set
+
+    /** Avoid options only change built-in OpenStreetMap routes; gateways ignore them. */
+    val supportsRouteAvoidance: Boolean get() = isBuiltinRouting
+
+    fun changeRouteAvoidance(value: RouteAvoidance) {
+        if (value == routeAvoidance) return
+        routeAvoidance = value
+        preferences.putString("route-avoid-v1", value.encode())
+        if (!isNavigationActive && selectedPlace != null && (hasRoutePreview || isPlanningRoutePreview || routePreviewFailure != null)) {
+            planRoutePreview()
+        }
+    }
+
     var brightness by mutableStateOf(preferences.getString("display-brightness")?.toIntOrNull()?.coerceIn(1,100) ?: 70)
         private set
     fun changeBrightness(value: Int) {
@@ -475,6 +492,7 @@ class AppModel(private val context: Context) {
             origin = origin,
             destination = place.location,
             destinationPoiId = place.id.ifEmpty { null },
+            avoid = routeAvoidance,
         )
         val generation = routePreviewGeneration
         routePreviewJob = scope.launch {
@@ -560,7 +578,7 @@ class AppModel(private val context: Context) {
         val runtime = SharedNavigationRuntime(
             scope = scope,
             locationSource = liveLocation,
-            routeProvider = PreviewSelectedRouteProvider(preview.route, origin, GatewayRouteProvider(client)),
+            routeProvider = PreviewSelectedRouteProvider(preview.route, origin, GatewayRouteProvider(client) { routeAvoidance }),
         )
         bind(runtime)
         this.runtime = runtime

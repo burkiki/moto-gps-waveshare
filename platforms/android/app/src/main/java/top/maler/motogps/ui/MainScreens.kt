@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -310,6 +313,19 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
             section("destination", header = str(R.string.from_my_location)) {
                 ActionRow(place.name, Icons.Default.LocationOn, iconTint = MotoColors.Red, subtitle = placeSubtitle(place), showChevron = false)
             }
+            if (model.supportsRouteAvoidance) {
+                section("avoid", header = str(R.string.route_avoid)) {
+                    val avoid = model.routeAvoidance
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("route-avoid"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AvoidChip(str(R.string.avoid_motorways), avoid.motorways) { model.changeRouteAvoidance(avoid.copy(motorways = it)) }
+                        AvoidChip(str(R.string.avoid_tolls), avoid.tolls) { model.changeRouteAvoidance(avoid.copy(tolls = it)) }
+                        AvoidChip(str(R.string.avoid_ferries), avoid.ferries) { model.changeRouteAvoidance(avoid.copy(ferries = it)) }
+                    }
+                }
+            }
             when {
                 model.isPlanningRoutePreview -> section("loading") {
                     Row(
@@ -381,6 +397,20 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
             }
         }
     }
+}
+
+@Composable
+private fun AvoidChip(label: String, selected: Boolean, onChange: (Boolean) -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = { onChange(!selected) },
+        label = { Text(label) },
+        leadingIcon = if (selected) {
+            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
+        },
+    )
 }
 
 @Composable
