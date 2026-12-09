@@ -343,7 +343,7 @@ class SurroundingMapStore(
 
         private fun loaderFor(baseUrl: String?): suspend (MapTileId) -> ByteArray = { tile ->
             val url = baseUrl ?: throw MapException(str(R.string.gateway_missing))
-            GatewayClient(url).mapTile(tile.z, tile.x, tile.y, MapTileDocument.MAXIMUM_BYTES)
+            GatewayClient.create(url).mapTile(tile.z, tile.x, tile.y, MapTileDocument.MAXIMUM_BYTES)
         }
     }
 }

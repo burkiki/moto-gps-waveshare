@@ -98,8 +98,12 @@ private fun MapOverview(model: AppModel, onBack: () -> Unit, openCitySearch: () 
                 ActionRow(
                     str(R.string.download_city_map),
                     Icons.Outlined.LocationCity,
-                    enabled = model.isGatewayConfigured,
-                    subtitle = if (model.isGatewayConfigured) null else str(R.string.needs_gateway_first),
+                    enabled = model.hasMapGateway,
+                    subtitle = when {
+                        model.isBuiltinRouting -> str(R.string.needs_own_gateway_maps)
+                        model.isGatewayConfigured -> null
+                        else -> str(R.string.needs_gateway_first)
+                    },
                     onClick = openCitySearch,
                 )
                 if (route.size >= 2) {
@@ -107,8 +111,8 @@ private fun MapOverview(model: AppModel, onBack: () -> Unit, openCitySearch: () 
                     ActionRow(
                         if (planningRoute) str(R.string.calculating_download_area) else str(R.string.download_route_area),
                         Icons.AutoMirrored.Outlined.AltRoute,
-                        subtitle = destinationName ?: str(R.string.current_route),
-                        enabled = !store.isDownloading && !planningRoute,
+                        subtitle = if (model.isBuiltinRouting) str(R.string.needs_own_gateway_maps) else destinationName ?: str(R.string.current_route),
+                        enabled = model.hasMapGateway && !store.isDownloading && !planningRoute,
                         showChevron = false,
                         onClick = {
                             planningRoute = true

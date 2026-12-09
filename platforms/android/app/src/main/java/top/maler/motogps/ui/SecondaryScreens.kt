@@ -1,6 +1,7 @@
 package top.maler.motogps.ui
 
 import top.maler.motogps.R
+import top.maler.motogps.gateway.GatewayConfiguration
 import top.maler.motogps.core.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -233,18 +234,18 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
 
 @Composable
 fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
-    var address by remember { mutableStateOf(if (model.isGatewayConfigured) model.gatewayBaseUrl.orEmpty() else "") }
+    var address by remember { mutableStateOf(if (model.isGatewayConfigured && !model.isBuiltinRouting) model.gatewayBaseUrl.orEmpty() else "") }
     var message by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     var checkJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun save() {
+    fun save(target: String = address) {
         checkJob?.cancel()
         checking = false
         scope.launch {
             try {
-                model.saveGatewayAddress(address)
+                model.saveGatewayAddress(target)
                 onBack()
             } catch (error: CancellationException) {
                 throw error
@@ -259,13 +260,23 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
         onBack = { if (!model.isUpdatingGateway) onBack() },
         actions = {
             TextButton(
-                onClick = ::save,
+                onClick = { save() },
                 enabled = !model.isNavigationActive && !model.isUpdatingGateway && address.isNotBlank(),
                 modifier = Modifier.testTag("gateway-save-button"),
             ) { Text(str(R.string.save)) }
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = padding) {
+            section("route-service", header = str(R.string.route_service), footer = str(R.string.builtin_routing_footer)) {
+                ActionRow(
+                    str(R.string.builtin_routing),
+                    Icons.Outlined.Language,
+                    subtitle = if (model.isBuiltinRouting) str(R.string.builtin_in_use) else null,
+                    enabled = !model.isNavigationActive && !model.isUpdatingGateway && !model.isBuiltinRouting,
+                    showChevron = false,
+                    onClick = { save(GatewayConfiguration.BUILTIN_OSM) },
+                )
+            }
             section("address", header = str(R.string.gateway_address), footer = str(R.string.gateway_address_footer)) {
                 OutlinedTextField(
                     value = address,

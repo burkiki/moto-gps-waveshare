@@ -168,7 +168,7 @@ class AppModel(private val context: Context) {
 
     init {
         gatewayBaseUrl = GatewayConfiguration.resolvedUrl(preferences, BuildConfig.BUNDLED_GATEWAY_BASE_URL)
-        gatewayClient = gatewayBaseUrl?.let(::GatewayClient)
+        gatewayClient = gatewayBaseUrl?.let(GatewayClient::create)
         surroundingMap = SurroundingMapStore(context, scope, gatewayBaseUrl)
         recentPlaces = loadRecentPlaces()
         syncSettings()
@@ -246,6 +246,12 @@ class AppModel(private val context: Context) {
     // ------------------------------------------------------------- derived state
 
     val isGatewayConfigured: Boolean get() = GatewayConfiguration.isValid(gatewayBaseUrl)
+
+    /** Routing straight from OpenStreetMap services on the phone, with no gateway server. */
+    val isBuiltinRouting: Boolean get() = gatewayBaseUrl == GatewayConfiguration.BUILTIN_OSM
+
+    /** Map tiles for the round display and offline downloads need the rider's own gateway. */
+    val hasMapGateway: Boolean get() = isGatewayConfigured && !isBuiltinRouting
     val deviceReady: Boolean get() = device.isReady
 
     /** Navigation can start before BLE is ready; the link resynchronizes on reconnect. */
@@ -309,7 +315,7 @@ class AppModel(private val context: Context) {
         try {
             clearDestination()
             surroundingMap.changeGateway(url)
-            gatewayClient = GatewayClient(url)
+            gatewayClient = GatewayClient.create(url)
             gatewayBaseUrl = url
             GatewayConfiguration.save(url, preferences)
         } finally {
@@ -320,7 +326,7 @@ class AppModel(private val context: Context) {
     suspend fun checkGateway(address: String): String {
         val url = GatewayConfiguration.normalizedUrl(address)
         return try {
-            val health = GatewayClient(url).health()
+            val health = GatewayClient.create(url).health()
             if (health.status != "ok") throw IllegalStateException()
             if (health.readyForLiveNavigation) str(R.string.gateway_ok_live) else str(R.string.gateway_ok_not_live)
         } catch (error: CancellationException) {

@@ -21,11 +21,18 @@ interface KeyValueStore {
 object GatewayConfiguration {
     const val PREFERENCES_KEY = "MotoGPS.GatewayBaseURL.v1"
 
+    /**
+     * Saved in place of a URL when the phone routes with OpenStreetMap services
+     * directly (Europe and elsewhere), without a gateway server. The default.
+     */
+    const val BUILTIN_OSM = "builtin:osm"
+
     private val INVALID_ADDRESS: String get() = str(R.string.gw_invalid_address)
     private val ENDPOINT_INSTEAD_OF_BASE: String get() = str(R.string.gw_endpoint_not_base)
 
     fun normalizedUrl(input: String): String {
         val value = input.trim()
+        if (value.equals(BUILTIN_OSM, ignoreCase = true)) return BUILTIN_OSM
         if (value.isEmpty() || value.any { it.isWhitespace() }) throw GatewayAddressException(INVALID_ADDRESS)
         val uri = try {
             URI(value)
@@ -60,6 +67,7 @@ object GatewayConfiguration {
             runCatching { normalizedUrl(saved) }.getOrNull()?.let { return it }
         }
         return bundledAddress?.takeIf { it.isNotBlank() }?.let { runCatching { normalizedUrl(it) }.getOrNull() }
+            ?: BUILTIN_OSM
     }
 
     fun save(address: String, store: KeyValueStore): String {

@@ -1,0 +1,350 @@
+package top.maler.motogps.gateway
+
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import top.maler.motogps.model.ChinaCoordinateTransform
+import top.maler.motogps.model.GCJ02Point
+import top.maler.motogps.model.ManeuverType
+import top.maler.motogps.model.PlaceSearchResult
+import top.maler.motogps.model.RouteEnvelope
+import top.maler.motogps.model.RouteManeuver
+import top.maler.motogps.model.RoutePlan
+import top.maler.motogps.model.RouteRequest
+import top.maler.motogps.model.WGS84Point
+
+/**
+ * Built-in routing for Europe and other regions outside AMap's coverage. The
+ * phone calls OpenStreetMap services directly (Valhalla for motorcycle routes,
+ * Photon for place search), so no gateway server is needed. Neither service
+ * uses an API key. Mirrors backend/src/osm-provider.js.
+ */
+class DirectOsmClient(
+    private val routerUrl: String = DEFAULT_ROUTER_URL,
+    private val geocoderUrl: String = DEFAULT_GEOCODER_URL,
+    private val http: OkHttpClient = GatewayClient.sharedHttpClient,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : GatewayClient(GatewayConfiguration.BUILTIN_OSM, http) {
+
+    override suspend fun route(request: RouteRequest): RouteEnvelope {
+        val routes = parseValhallaRoutes(fetchRoutes(request, alternates = 0), clock(), maximumRoutes = 1)
+        return RouteEnvelope(requestId = request.requestId, route = routes.first())
+    }
+
+    override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
+        val seen = HashSet<String>()
+        return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3)
+            .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
+            .ifEmpty { throw GatewayException.InvalidResponse() }
+    }
+
+    override suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
+        val query = keywords.trim()
+        if (query.length < 2) return emptyList()
+        val url = photonUrl().newBuilder().apply {
+            addQueryParameter("q", query)
+            addQueryParameter("limit", "12")
+            if (near != null && near.isValid) {
+                addQueryParameter("lat", String.format(Locale.US, "%.5f", near.latitudeDeg))
+                addQueryParameter("lon", String.format(Locale.US, "%.5f", near.longitudeDeg))
+            }
+            photonLanguage()?.let { addQueryParameter("lang", it) }
+        }.build()
+        return parsePhotonPlaces(getJson(url, PLACE_TIMEOUT_S), near)
+    }
+
+    override suspend fun searchCities(keywords: String): List<MapCity> {
+        val url = photonUrl().newBuilder().apply {
+            addQueryParameter("q", keywords.trim())
+            addQueryParameter("limit", "10")
+            listOf("city", "district", "county").forEach { addQueryParameter("layer", it) }
+            photonLanguage()?.let { addQueryParameter("lang", it) }
+        }.build()
+        return parsePhotonCities(getJson(url, PLACE_TIMEOUT_S))
+    }
+
+    /** The round display's surrounding map needs a gateway; built-in mode has none. */
+    override suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray =
+        throw GatewayException.HttpStatus(503)
+
+    override suspend fun health(): GatewayHealth = GatewayHealth(status = "ok", readyForLiveNavigation = true)
+
+    private suspend fun fetchRoutes(request: RouteRequest, alternates: Int): JsonObject {
+        fun location(point: WGS84Point) = buildJsonObject {
+            put("lat", point.latitudeDeg); put("lon", point.longitudeDeg); put("type", "break")
+        }
+        val body = buildJsonObject {
+            put("locations", buildJsonArray { add(location(request.origin)); add(location(request.destination)) })
+            put("costing", "motorcycle")
+            put("alternates", alternates)
+            put("directions_options", buildJsonObject {
+                put("units", "kilometers")
+                put("language", valhallaLanguage())
+            })
+        }
+        val url = routerUrl.trimEnd('/').plus("/route").toHttpUrl()
+        val call = Request.Builder().url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+        val response = http.newBuilder().callTimeout(ROUTE_TIMEOUT_S, TimeUnit.SECONDS).build().newCall(call).await()
+        return response.use {
+            // Valhalla answers "no path between these points" and similar with 400.
+            if (it.code == 400) throw GatewayException.Rejected("NO_ROUTE", "no route")
+            if (it.code !in 200..299) throw GatewayException.HttpStatus(it.code)
+            parseObject(readBody(it))
+        }
+    }
+
+    private suspend fun getJson(url: HttpUrl, timeoutS: Long): JsonObject {
+        val call = Request.Builder().url(url).header("Accept", "application/json").header("User-Agent", USER_AGENT).get().build()
+        val response = http.newBuilder().callTimeout(timeoutS, TimeUnit.SECONDS).build().newCall(call).await()
+        return response.use {
+            if (it.code !in 200..299) throw GatewayException.HttpStatus(it.code)
+            parseObject(readBody(it))
+        }
+    }
+
+    private fun photonUrl(): HttpUrl = geocoderUrl.trimEnd('/').plus("/api").toHttpUrl()
+
+    companion object {
+        const val DEFAULT_ROUTER_URL = "https://valhalla1.openstreetmap.de"
+        const val DEFAULT_GEOCODER_URL = "https://photon.komoot.io"
+        private const val USER_AGENT = "Glimpse-Android/0.4 (+https://github.com/mx3353672833-debug/moto-gps-waveshare)"
+        private const val ROUTE_TIMEOUT_S = 25L
+        private const val PLACE_TIMEOUT_S = 20L
+        private const val MAXIMUM_BYTES = 8 * 1_024 * 1_024
+        private const val MAXIMUM_POLYLINE_POINTS = 8_192
+        private val JSON = "application/json".toMediaType()
+
+        private val VALHALLA_LANGUAGES = mapOf(
+            "en" to "en-US", "nl" to "nl-NL", "de" to "de-DE", "fr" to "fr-FR", "it" to "it-IT",
+            "es" to "es-ES", "pt" to "pt-PT", "pl" to "pl-PL", "cs" to "cs-CZ", "da" to "da-DK",
+            "sv" to "sv-SE", "nb" to "nb-NO", "fi" to "fi-FI", "zh" to "zh-CN",
+        )
+
+        internal fun valhallaLanguage(locale: Locale = Locale.getDefault()): String =
+            VALHALLA_LANGUAGES[locale.language] ?: "en-US"
+
+        /** Photon's public index only carries English, German and French names. */
+        internal fun photonLanguage(locale: Locale = Locale.getDefault()): String? =
+            locale.language.takeIf { it in setOf("en", "de", "fr") }
+
+        private suspend fun readBody(response: okhttp3.Response): String = withContext(Dispatchers.IO) {
+            val source = response.body?.source() ?: return@withContext ""
+            val buffer = okio.Buffer()
+            while (source.read(buffer, 8_192) != -1L) {
+                if (buffer.size > MAXIMUM_BYTES) throw GatewayException.ResponseTooLarge()
+            }
+            buffer.readUtf8()
+        }
+
+        private fun parseObject(text: String): JsonObject = try {
+            gatewayJson.parseToJsonElement(text).jsonObject
+        } catch (_: Exception) {
+            throw GatewayException.InvalidResponse()
+        }
+
+        private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
+        private fun JsonElement?.arr(): JsonArray? = this as? JsonArray
+        private fun JsonElement?.num(): Double? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.doubleOrNull
+        private fun JsonElement?.text(): String? =
+            (this as? JsonPrimitive)?.takeIf { it !is JsonNull && it.isString }?.content
+                ?: (this as? JsonArray)?.mapNotNull { it.text() }?.filter { it.isNotBlank() }?.joinToString("/")
+
+        /** Valhalla shape: Google polyline algorithm at 1e6 precision. */
+        internal fun decodePolyline6(encoded: String): List<WGS84Point> {
+            val points = ArrayList<WGS84Point>()
+            var index = 0
+            var latitude = 0L
+            var longitude = 0L
+            fun next(): Long {
+                var result = 0L
+                var shift = 0
+                var byte: Int
+                do {
+                    if (index >= encoded.length) throw GatewayException.InvalidResponse()
+                    byte = encoded[index++].code - 63
+                    result = result or ((byte and 0x1f).toLong() shl shift)
+                    shift += 5
+                } while (byte >= 0x20 && shift < 64)
+                return if (result and 1L != 0L) (result shr 1).inv() else result shr 1
+            }
+            while (index < encoded.length) {
+                latitude += next()
+                longitude += next()
+                val point = WGS84Point(longitudeDeg = longitude / 1e6, latitudeDeg = latitude / 1e6)
+                if (!point.isValid) throw GatewayException.InvalidResponse()
+                points += point
+            }
+            return points
+        }
+
+        internal fun maneuverType(type: Int): ManeuverType = when (type) {
+            4, 5, 6 -> ManeuverType.ARRIVE
+            7, 8, 17, 22, 25 -> ManeuverType.CONTINUE
+            9, 18, 20, 23, 37 -> ManeuverType.SLIGHT_RIGHT
+            16, 19, 21, 24, 38 -> ManeuverType.SLIGHT_LEFT
+            10 -> ManeuverType.RIGHT
+            11 -> ManeuverType.SHARP_RIGHT
+            12 -> ManeuverType.U_TURN_RIGHT
+            15 -> ManeuverType.LEFT
+            14 -> ManeuverType.SHARP_LEFT
+            13 -> ManeuverType.U_TURN_LEFT
+            26 -> ManeuverType.ROUNDABOUT
+            27 -> ManeuverType.EXIT
+            else -> ManeuverType.UNKNOWN
+        }
+
+        internal fun parseValhallaRoutes(payload: JsonObject, generatedAtMs: Long, maximumRoutes: Int): List<RoutePlan> {
+            val trips = buildList {
+                payload["trip"].obj()?.let(::add)
+                payload["alternates"].arr()?.forEach { alternate -> alternate.obj()?.get("trip").obj()?.let(::add) }
+            }.take(maximumRoutes)
+            if (trips.isEmpty()) throw GatewayException.Rejected("NO_ROUTE", "no route")
+            return trips.map { parseTrip(it, generatedAtMs) }
+        }
+
+        private fun parseTrip(trip: JsonObject, generatedAtMs: Long): RoutePlan {
+            val polyline = ArrayList<GCJ02Point>()
+            val maneuvers = ArrayList<RouteManeuver>()
+            var offsetM = 0.0
+            for (leg in trip["legs"].arr().orEmpty()) {
+                val legObject = leg.obj() ?: continue
+                for (point in decodePolyline6(legObject["shape"].text().orEmpty())) {
+                    // Identity outside mainland China; keeps one coordinate contract with AMap routes.
+                    val converted = ChinaCoordinateTransform.wgs84ToGcj02(point)
+                    if (polyline.lastOrNull() != converted) polyline += converted
+                }
+                for (element in legObject["maneuvers"].arr().orEmpty()) {
+                    val maneuver = element.obj() ?: continue
+                    val type = maneuver["type"].num()?.toInt() ?: 0
+                    val lengthM = ((maneuver["length"].num() ?: 0.0) * 1_000).coerceAtLeast(0.0)
+                    // A Valhalla maneuver happens where it begins: record the distance before it.
+                    if (type !in 1..3) {
+                        maneuvers += RouteManeuver(
+                            id = (maneuvers.size + 1).toLong(),
+                            type = maneuverType(type),
+                            routeOffsetM = (offsetM * 100).roundToInt() / 100.0,
+                            roadName = (maneuver["street_names"].text() ?: maneuver["begin_street_names"].text()).orEmpty().take(96),
+                            instruction = maneuver["instruction"].text().orEmpty().take(256),
+                            roundaboutExit = if (type == 26) (maneuver["roundabout_exit_count"].num()?.toInt() ?: 0).coerceIn(0, 32) else 0,
+                        )
+                    }
+                    offsetM += lengthM
+                }
+            }
+            if (polyline.size < 2) throw GatewayException.InvalidResponse()
+            val thinned = if (polyline.size <= MAXIMUM_POLYLINE_POINTS) polyline else {
+                val step = (polyline.size - 1).toDouble() / (MAXIMUM_POLYLINE_POINTS - 1)
+                List(MAXIMUM_POLYLINE_POINTS) { polyline[(it * step).roundToInt()] }
+            }
+            val summary = trip["summary"].obj()
+            val totalDistanceM = ((summary?.get("length").num() ?: 0.0) * 1_000).takeIf { it > 0 } ?: offsetM
+            val totalDurationS = (summary?.get("time").num() ?: 0.0).roundToInt().coerceAtLeast(1)
+            if (totalDistanceM <= 0) throw GatewayException.Rejected("NO_ROUTE", "no route")
+            val signature = "$totalDistanceM|$totalDurationS|${thinned.first()}|${thinned.last()}|${thinned.size}"
+            val hash = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(it) }.take(20)
+            return RoutePlan(
+                routeId = "osm-$hash",
+                provider = "osm",
+                generatedAtMs = generatedAtMs,
+                totalDistanceM = (totalDistanceM * 100).roundToInt() / 100.0,
+                totalDurationS = totalDurationS,
+                polyline = thinned,
+                maneuvers = maneuvers,
+                traffic = emptyList(),
+            )
+        }
+
+        internal fun parsePhotonPlaces(payload: JsonObject, near: WGS84Point?): List<PlaceSearchResult> {
+            val seen = HashSet<String>()
+            val places = ArrayList<PlaceSearchResult>()
+            for (element in payload["features"].arr().orEmpty()) {
+                val feature = element.obj() ?: continue
+                val p = feature["properties"].obj() ?: JsonObject(emptyMap())
+                val coordinates = feature["geometry"].obj()?.get("coordinates").arr() ?: continue
+                val location = WGS84Point(
+                    longitudeDeg = coordinates.getOrNull(0).num() ?: continue,
+                    latitudeDeg = coordinates.getOrNull(1).num() ?: continue,
+                )
+                if (!location.isValid) continue
+                val street = listOfNotNull(p["street"].text(), p["housenumber"].text()).joinToString(" ").trim()
+                val name = (p["name"].text()?.takeIf { it.isNotBlank() } ?: street.ifBlank { p["city"].text() }).orEmpty().trim().take(96)
+                if (name.isEmpty()) continue
+                val id = "osm-${p["osm_type"].text() ?: "X"}${p["osm_id"].num()?.toLong() ?: places.size}".take(64)
+                if (!seen.add(id)) continue
+                val city = (p["city"].text() ?: p["county"].text() ?: p["state"].text()).orEmpty().take(32)
+                val district = (p["district"].text() ?: p["locality"].text()).orEmpty().take(32)
+                places += PlaceSearchResult(
+                    id = id,
+                    name = name,
+                    address = listOf(street.takeIf { it != name }.orEmpty(), p["postcode"].text().orEmpty())
+                        .filter { it.isNotBlank() }.joinToString(", ").take(160),
+                    city = city,
+                    district = district,
+                    displayArea = listOf(city, district.ifBlank { p["country"].text().orEmpty() })
+                        .filter { it.isNotBlank() }.joinToString(" · "),
+                    location = location,
+                    distanceM = near?.takeIf { it.isValid }?.let { distanceMetres(it, location) },
+                )
+                if (places.size >= 12) break
+            }
+            return places
+        }
+
+        internal fun parsePhotonCities(payload: JsonObject): List<MapCity> {
+            val seen = HashSet<String>()
+            return payload["features"].arr().orEmpty().mapNotNull { element ->
+                val p = element.obj()?.get("properties").obj() ?: return@mapNotNull null
+                val extent = p["extent"].arr()?.mapNotNull { it.num() }?.takeIf { it.size == 4 } ?: return@mapNotNull null
+                // Photon extents are [west, north, east, south].
+                val (west, north, east, south) = extent
+                if (!(west < east && south < north) || west < -180 || east > 180 || south < -85 || north > 85) return@mapNotNull null
+                val name = p["name"].text()?.trim()?.take(80)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val id = "osm-${p["osm_type"].text() ?: "X"}${p["osm_id"].num()?.toLong() ?: 0}"
+                if (!seen.add(id)) return@mapNotNull null
+                MapCity(
+                    id = id,
+                    name = name,
+                    detail = listOfNotNull(p["state"].text(), p["country"].text()).joinToString(" · "),
+                    boundsWgs84 = listOf(west, south, east, north),
+                )
+            }.take(20)
+        }
+
+        private fun distanceMetres(a: WGS84Point, b: WGS84Point): Double {
+            fun rad(d: Double) = Math.toRadians(d)
+            val dLat = rad(b.latitudeDeg - a.latitudeDeg)
+            val dLon = rad(b.longitudeDeg - a.longitudeDeg)
+            val h = sin(dLat / 2) * sin(dLat / 2) +
+                cos(rad(a.latitudeDeg)) * cos(rad(b.latitudeDeg)) * sin(dLon / 2) * sin(dLon / 2)
+            return (6_371_000 * 2 * atan2(sqrt(h), sqrt(1 - h))).roundToInt().toDouble()
+        }
+    }
+}

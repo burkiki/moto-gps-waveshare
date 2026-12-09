@@ -363,4 +363,9 @@
     <string name="amap_privacy">Privacybeleid van AMap</string>
     <string name="osm_license">OpenStreetMap-gegevens en licentie</string>
     <string name="delete">Verwijderen</string>
+    <string name="route_service">Routeservice</string>
+    <string name="builtin_routing">Ingebouwd: OpenStreetMap (Europa)</string>
+    <string name="builtin_in_use">In gebruik</string>
+    <string name="builtin_routing_footer">Routes en zoeken komen rechtstreeks van de gratis OpenStreetMap-diensten Valhalla en Photon; er is geen server nodig. Er is geen live verkeer en het ronde scherm toont geen achtergrondkaart. Voor China, of voor de omgevingskaart, vul je hieronder je eigen gateway in.</string>
+    <string name="needs_own_gateway_maps">Vereist een eigen gateway</string>
 </resources>

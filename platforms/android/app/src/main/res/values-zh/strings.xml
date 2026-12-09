@@ -363,4 +363,9 @@
     <string name="amap_privacy">高德隐私政策</string>
     <string name="osm_license">OpenStreetMap 数据与许可</string>
     <string name="delete">删除</string>
+    <string name="route_service">路线服务</string>
+    <string name="builtin_routing">内置：OpenStreetMap（欧洲）</string>
+    <string name="builtin_in_use">使用中</string>
+    <string name="builtin_routing_footer">路线和搜索直接来自免费的 OpenStreetMap 服务（Valhalla 和 Photon），无需服务器。没有实时路况，圆屏也不显示周边地图。在中国使用或需要周边地图时，请在下方填写自建网关。</string>
+    <string name="needs_own_gateway_maps">需要自建网关</string>
 </resources>

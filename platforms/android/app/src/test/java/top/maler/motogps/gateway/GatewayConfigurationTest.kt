@@ -47,8 +47,9 @@ class GatewayConfigurationTest {
     @Test
     fun cleanInstallUsesValidBuildDefaultButNeverPlaceholder() {
         val store = MemoryStore()
-        assertNull(GatewayConfiguration.resolvedUrl(store, "https://example.invalid/moto-gps/api/"))
-        assertNull(GatewayConfiguration.resolvedUrl(store, ""))
+        // Without a usable address the phone falls back to built-in OSM routing.
+        assertEquals(GatewayConfiguration.BUILTIN_OSM, GatewayConfiguration.resolvedUrl(store, "https://example.invalid/moto-gps/api/"))
+        assertEquals(GatewayConfiguration.BUILTIN_OSM, GatewayConfiguration.resolvedUrl(store, ""))
         store.values[GatewayConfiguration.PREFERENCES_KEY] = "not a URL"
         assertEquals("https://nav.example.com/api/", GatewayConfiguration.resolvedUrl(store, "https://nav.example.com/api"))
     }

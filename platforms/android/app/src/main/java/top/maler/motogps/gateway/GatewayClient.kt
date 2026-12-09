@@ -69,11 +69,11 @@ val gatewayJson = Json {
  * Calls the rider's own Glimpse gateway. It never accepts or transports an
  * AMap Web service key; that stays on the server.
  */
-class GatewayClient(
+open class GatewayClient(
     val baseUrl: String,
     private val http: OkHttpClient = sharedHttpClient,
 ) {
-    suspend fun route(request: RouteRequest): RouteEnvelope {
+    open suspend fun route(request: RouteRequest): RouteEnvelope {
         val response = post("v1/routes", request, timeoutSeconds = 15)
         return response.use { decodeSuccess(it, RouteEnvelope.serializer()) }
     }
@@ -82,7 +82,7 @@ class GatewayClient(
      * Candidate routes for the preview screen. Older gateways without
      * /v1/route-options still work through their single /v1/routes result.
      */
-    suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
+    open suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
         val response = post("v1/route-options", request, timeoutSeconds = 15)
         val envelope = response.use {
             if (it.code == 404 || it.code == 405 || it.code == 501) return listOf(route(request).route)
@@ -99,7 +99,7 @@ class GatewayClient(
         return routes
     }
 
-    suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
+    open suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
         val query = keywords.trim()
         if (query.length < 2) return emptyList()
         val url = endpoint("v1/places").newBuilder().apply {
@@ -115,7 +115,7 @@ class GatewayClient(
         return envelope.places.filter { it.location.coordinateSystem == "WGS84" && it.location.isValid }
     }
 
-    suspend fun searchCities(keywords: String): List<MapCity> {
+    open suspend fun searchCities(keywords: String): List<MapCity> {
         val url = endpoint("v1/map/cities").newBuilder().addQueryParameter("keywords", keywords).build()
         val response = execute(get(url), timeoutSeconds = 20)
         val bytes = response.use {
@@ -131,7 +131,7 @@ class GatewayClient(
     }
 
     /** Raw map tile JSON, retrying 429 responses with the server's Retry-After. */
-    suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray {
+    open suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray {
         val url = endpoint("v1/map/tiles/$z/$x/$y")
         repeat(3) { attempt ->
             val response = execute(get(url), timeoutSeconds = 15)
@@ -150,7 +150,7 @@ class GatewayClient(
         throw GatewayException.InvalidResponse()
     }
 
-    suspend fun health(): GatewayHealth {
+    open suspend fun health(): GatewayHealth {
         val request = Request.Builder().url(endpoint("healthz")).header("Cache-Control", "no-cache").get().build()
         val response = execute(request, timeoutSeconds = 10)
         val bytes = response.use {
@@ -214,6 +214,10 @@ class GatewayClient(
     }
 
     companion object {
+        /** The client for a saved address: built-in OSM routing or the rider's own gateway. */
+        fun create(baseUrl: String): GatewayClient =
+            if (baseUrl == GatewayConfiguration.BUILTIN_OSM) DirectOsmClient() else GatewayClient(baseUrl)
+
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         private const val MAXIMUM_JSON_BYTES = 8 * 1_024 * 1_024
 
