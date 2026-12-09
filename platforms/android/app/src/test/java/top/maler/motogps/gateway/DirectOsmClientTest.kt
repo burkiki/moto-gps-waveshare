@@ -108,4 +108,80 @@ class DirectOsmClientTest {
         assertTrue(GatewayClient.create(GatewayConfiguration.BUILTIN_OSM) is DirectOsmClient)
         assertTrue(GatewayClient.create("https://nav.example.com/api/") !is DirectOsmClient)
     }
+
+    @Test
+    fun parsesDutchAddressRegisterResults() {
+        val text = javaClass.classLoader!!.getResource("pdok/damrak-1012LG-1.json")!!.readText()
+        val places = DirectOsmClient.parsePdokPlaces(gatewayJson.parseToJsonElement(text).jsonObject, amsterdam)
+        assertEquals("Damrak 1", places[0].name)
+        assertEquals("1012LG Amsterdam", places[0].address)
+        assertEquals("Amsterdam", places[0].city)
+        assertEquals(4.89803846, places[0].location.longitudeDeg, 1e-9)
+        assertEquals(52.37714446, places[0].location.latitudeDeg, 1e-9)
+        assertTrue(places[0].distanceM!! in 300.0..800.0)
+    }
+
+    @Test
+    fun addressQueriesPutRegisterMatchesFirst() {
+        val text = javaClass.classLoader!!.getResource("pdok/damrak-1012LG-1.json")!!.readText()
+        val addresses = DirectOsmClient.parsePdokPlaces(gatewayJson.parseToJsonElement(text).jsonObject, null)
+        val photon = DirectOsmClient.parsePhotonPlaces(gatewayJson.parseToJsonElement(fixture("photon-places-rijksmuseum.json")).jsonObject, null)
+        assertEquals("Damrak 1", DirectOsmClient.mergePlaces("1012LG 1", photon, addresses).first().name)
+        assertEquals(photon.first().name, DirectOsmClient.mergePlaces("rijksmuseum", photon, addresses).first().name)
+        val merged = DirectOsmClient.mergePlaces("damrak 1", addresses + addresses, emptyList())
+        assertEquals(addresses.size, merged.size)
+    }
+
+    @Test
+    fun searchStillWorksWhenOneServiceIsDown() = runBlocking {
+        val server = MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse =
+                if (request.path!!.startsWith("/pdok/free")) {
+                    MockResponse().setBody(javaClass.classLoader!!.getResource("pdok/damrak-1012LG-1.json")!!.readText())
+                } else {
+                    MockResponse().setResponseCode(503)
+                }
+        }
+        server.start()
+        try {
+            val client = DirectOsmClient(
+                geocoderUrl = server.url("/photon").toString(),
+                addressUrl = server.url("/pdok").toString(),
+            )
+            assertEquals("Damrak 1", client.searchPlaces("1012LG 1", null).first().name)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun dutchTownsGetBoundsFromTheirBoundary() {
+        val text = javaClass.classLoader!!.getResource("pdok/towns-rotterdam.json")!!.readText()
+        val towns = DirectOsmClient.parsePdokTowns(gatewayJson.parseToJsonElement(text).jsonObject)
+        val rotterdam = towns.first()
+        assertEquals("Rotterdam", rotterdam.name)
+        val (west, south, east, north) = rotterdam.boundsWgs84
+        assertTrue(west in 4.3..4.45 && east in 4.55..4.7 && south in 51.8..51.9 && north in 51.95..52.05)
+    }
+
+    @Test
+    fun citySearchUsesDutchTownsWhenPhotonIsDown() = runBlocking {
+        val server = MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse =
+                if (request.path!!.startsWith("/pdok/free")) {
+                    MockResponse().setBody(javaClass.classLoader!!.getResource("pdok/towns-rotterdam.json")!!.readText())
+                } else {
+                    MockResponse().setResponseCode(503)
+                }
+        }
+        server.start()
+        try {
+            val client = DirectOsmClient(geocoderUrl = server.url("/photon").toString(), addressUrl = server.url("/pdok").toString())
+            assertEquals("Rotterdam", client.searchCities("Rotterdam").first().name)
+        } finally {
+            server.shutdown()
+        }
+    }
 }

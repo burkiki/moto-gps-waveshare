@@ -8,8 +8,12 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -38,13 +42,14 @@ import top.maler.motogps.model.WGS84Point
 
 /**
  * Built-in routing for Europe and other regions outside AMap's coverage. The
- * phone calls OpenStreetMap services directly (Valhalla for motorcycle routes,
- * Photon for place search), so no gateway server is needed. Neither service
- * uses an API key. Mirrors backend/src/osm-provider.js.
+ * phone calls public services directly (Valhalla for motorcycle routes, PDOK's
+ * Dutch address register plus Photon for search), so no gateway server is
+ * needed. None of them uses an API key. Routing mirrors backend/src/osm-provider.js.
  */
 class DirectOsmClient(
     private val routerUrl: String = DEFAULT_ROUTER_URL,
     private val geocoderUrl: String = DEFAULT_GEOCODER_URL,
+    private val addressUrl: String = DEFAULT_ADDRESS_URL,
     private val http: OkHttpClient = GatewayClient.sharedHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
     private val mapSource: ProtomapsSource = ProtomapsSource.shared,
@@ -62,9 +67,34 @@ class DirectOsmClient(
             .ifEmpty { throw GatewayException.InvalidResponse() }
     }
 
-    override suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
+    /**
+     * Photon finds places and businesses but misses many exact Dutch house
+     * numbers. PDOK's Locatieserver (the Dutch government's address
+     * register, BAG) finds every Dutch address, including "1012LG 1". Both
+     * run together; either one failing still leaves the other's results.
+     */
+    override suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> = coroutineScope {
         val query = keywords.trim()
-        if (query.length < 2) return emptyList()
+        if (query.length < 2) return@coroutineScope emptyList()
+        val photon = async { runCatchingSearch { searchPhoton(query, near) } }
+        val addresses = async { runCatchingSearch { searchDutchAddresses(query, near) } }
+        val addressResult = addresses.await()
+        // The public Photon server can take 30 s; don't hold back exact register hits for it.
+        val registerHits = addressResult.getOrNull().orEmpty()
+        val exactHit = registerHits.isNotEmpty() &&
+            (query.any { it.isDigit() } || registerHits.first().name.equals(query, ignoreCase = true))
+        val photonResult = if (exactHit) {
+            withTimeoutOrNull(PHOTON_GRACE_MS) { photon.await() } ?: Result.success<List<PlaceSearchResult>>(emptyList()).also { photon.cancel() }
+        } else {
+            photon.await()
+        }
+        val photonPlaces = photonResult.getOrNull()
+        val addressPlaces = addressResult.getOrNull()
+        if (photonPlaces == null && addressPlaces == null) throw photonResult.exceptionOrNull()!!
+        mergePlaces(query, photonPlaces.orEmpty(), addressPlaces.orEmpty())
+    }
+
+    private suspend fun searchPhoton(query: String, near: WGS84Point?): List<PlaceSearchResult> {
         val url = photonUrl().newBuilder().apply {
             addQueryParameter("q", query)
             addQueryParameter("limit", "12")
@@ -77,15 +107,72 @@ class DirectOsmClient(
         return parsePhotonPlaces(getJson(url, PLACE_TIMEOUT_S), near)
     }
 
-    override suspend fun searchCities(keywords: String): List<MapCity> {
+    private suspend fun searchDutchAddresses(query: String, near: WGS84Point?): List<PlaceSearchResult> {
+        val url = addressUrl.trimEnd('/').plus("/free").toHttpUrl().newBuilder().apply {
+            addQueryParameter("q", query)
+            addQueryParameter("rows", "8")
+            addQueryParameter("fq", "type:(adres OR postcode OR weg OR woonplaats)")
+            addQueryParameter("fl", "id type weergavenaam centroide_ll straatnaam huisnummer postcode woonplaatsnaam gemeentenaam")
+        }.build()
+        return parsePdokPlaces(getJson(url, ADDRESS_TIMEOUT_S), near)
+    }
+
+    private suspend fun runCatchingSearch(block: suspend () -> List<PlaceSearchResult>): Result<List<PlaceSearchResult>> =
+        try {
+            Result.success(block())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
+    override suspend fun searchCities(keywords: String): List<MapCity> = coroutineScope {
+        val query = keywords.trim()
+        val photon = async { runCatchingCities { searchPhotonCities(query) } }
+        val towns = async { runCatchingCities { searchDutchTowns(query) } }
+        val townResult = towns.await()
+        val dutch = townResult.getOrNull().orEmpty()
+        val photonResult = if (dutch.isNotEmpty()) {
+            withTimeoutOrNull(PHOTON_GRACE_MS) { photon.await() } ?: Result.success<List<MapCity>>(emptyList()).also { photon.cancel() }
+        } else {
+            photon.await()
+        }
+        val international = photonResult.getOrNull()
+        if (international == null && townResult.isFailure) throw photonResult.exceptionOrNull()!!
+        // Dutch towns first; Photon results for the same name and area are dropped.
+        (dutch + international.orEmpty().filter { city ->
+            dutch.none { it.name.equals(city.name, ignoreCase = true) && overlaps(it.boundsWgs84, city.boundsWgs84) }
+        }).take(20)
+    }
+
+    private suspend fun searchPhotonCities(query: String): List<MapCity> {
         val url = photonUrl().newBuilder().apply {
-            addQueryParameter("q", keywords.trim())
+            addQueryParameter("q", query)
             addQueryParameter("limit", "10")
             listOf("city", "district", "county").forEach { addQueryParameter("layer", it) }
             photonLanguage()?.let { addQueryParameter("lang", it) }
         }.build()
         return parsePhotonCities(getJson(url, PLACE_TIMEOUT_S))
     }
+
+    private suspend fun searchDutchTowns(query: String): List<MapCity> {
+        val url = addressUrl.trimEnd('/').plus("/free").toHttpUrl().newBuilder().apply {
+            addQueryParameter("q", query)
+            addQueryParameter("rows", "8")
+            addQueryParameter("fq", "type:woonplaats")
+            addQueryParameter("fl", "id weergavenaam woonplaatsnaam gemeentenaam provincienaam geometrie_ll")
+        }.build()
+        return parsePdokTowns(getJson(url, ADDRESS_TIMEOUT_S))
+    }
+
+    private suspend fun runCatchingCities(block: suspend () -> List<MapCity>): Result<List<MapCity>> =
+        try {
+            Result.success(block())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
 
     /** Road / building tiles for the round display, read from the Protomaps OpenStreetMap build. */
     override suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray =
@@ -123,7 +210,10 @@ class DirectOsmClient(
 
     private suspend fun getJson(url: HttpUrl, timeoutS: Long): JsonObject {
         val call = Request.Builder().url(url).header("Accept", "application/json").header("User-Agent", USER_AGENT).get().build()
-        val response = http.newBuilder().callTimeout(timeoutS, TimeUnit.SECONDS).build().newCall(call).await()
+        val response = http.newBuilder()
+            .callTimeout(timeoutS, TimeUnit.SECONDS)
+            .readTimeout(timeoutS, TimeUnit.SECONDS) // Photon can be silent for 30 s before answering.
+            .build().newCall(call).await()
         return response.use {
             if (it.code !in 200..299) throw GatewayException.HttpStatus(it.code)
             parseObject(readBody(it))
@@ -135,9 +225,14 @@ class DirectOsmClient(
     companion object {
         const val DEFAULT_ROUTER_URL = "https://valhalla1.openstreetmap.de"
         const val DEFAULT_GEOCODER_URL = "https://photon.komoot.io"
+        const val DEFAULT_ADDRESS_URL = "https://api.pdok.nl/bzk/locatieserver/search/v3_1"
+        private const val ADDRESS_TIMEOUT_S = 10L
+        private const val PHOTON_GRACE_MS = 1_500L
+        private val COORDINATE_PAIR = Regex("""(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)""")
+        private val POINT = Regex("""POINT\(\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s*\)""")
         private const val USER_AGENT = "Glimpse-Android/0.4 (+https://github.com/mx3353672833-debug/moto-gps-waveshare)"
         private const val ROUTE_TIMEOUT_S = 25L
-        private const val PLACE_TIMEOUT_S = 20L
+        private const val PLACE_TIMEOUT_S = 40L
         private const val MAXIMUM_BYTES = 8 * 1_024 * 1_024
         private const val MAXIMUM_POLYLINE_POINTS = 8_192
         private val JSON = "application/json".toMediaType()
@@ -318,6 +413,84 @@ class DirectOsmClient(
             }
             return places
         }
+
+        /** PDOK Locatieserver "free" search: Dutch addresses, postcodes, streets and towns. */
+        internal fun parsePdokPlaces(payload: JsonObject, near: WGS84Point?): List<PlaceSearchResult> {
+            val docs = payload["response"].obj()?.get("docs").arr().orEmpty()
+            return docs.mapNotNull { element ->
+                val doc = element.obj() ?: return@mapNotNull null
+                val point = POINT.matchEntire(doc["centroide_ll"].text().orEmpty().trim()) ?: return@mapNotNull null
+                val location = WGS84Point(
+                    longitudeDeg = point.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null,
+                    latitudeDeg = point.groupValues[2].toDoubleOrNull() ?: return@mapNotNull null,
+                )
+                if (!location.isValid) return@mapNotNull null
+                val display = doc["weergavenaam"].text()?.trim().orEmpty()
+                if (display.isEmpty()) return@mapNotNull null
+                // "Damrak 1, 1012LG Amsterdam" -> name "Damrak 1", address "1012LG Amsterdam".
+                val name = display.substringBefore(", ").take(96)
+                val city = doc["woonplaatsnaam"].text().orEmpty().take(32)
+                val municipality = doc["gemeentenaam"].text().orEmpty().take(32)
+                PlaceSearchResult(
+                    id = "pdok-${doc["id"].text() ?: display}".take(64),
+                    name = name,
+                    address = display.substringAfter(", ", "").take(160),
+                    city = city,
+                    district = municipality.takeIf { it != city }.orEmpty(),
+                    displayArea = listOf(city, municipality.takeIf { it != city }.orEmpty())
+                        .filter { it.isNotBlank() }.joinToString(" · "),
+                    location = location,
+                    distanceM = near?.takeIf { it.isValid }?.let { distanceMetres(it, location) },
+                )
+            }
+        }
+
+        /**
+         * A query with a number is probably an address: exact register matches
+         * come first. Otherwise Photon's places lead. Results within ~30 m of
+         * each other with the same name are shown once.
+         */
+        internal fun mergePlaces(query: String, photon: List<PlaceSearchResult>, addresses: List<PlaceSearchResult>): List<PlaceSearchResult> {
+            val looksLikeAddress = query.any { it.isDigit() }
+            val ordered = if (looksLikeAddress) addresses + photon else photon + addresses
+            val merged = ArrayList<PlaceSearchResult>()
+            for (place in ordered) {
+                val duplicate = merged.any {
+                    it.name.equals(place.name, ignoreCase = true) && distanceMetres(it.location, place.location) < 30
+                }
+                if (!duplicate) merged += place
+                if (merged.size >= 12) break
+            }
+            return merged
+        }
+
+        /** PDOK towns (woonplaatsen) with their bounding box taken from the boundary polygon. */
+        internal fun parsePdokTowns(payload: JsonObject): List<MapCity> {
+            val docs = payload["response"].obj()?.get("docs").arr().orEmpty()
+            return docs.mapNotNull { element ->
+                val doc = element.obj() ?: return@mapNotNull null
+                val name = doc["woonplaatsnaam"].text()?.trim()?.take(80)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                var west = 180.0; var east = -180.0; var south = 90.0; var north = -90.0
+                COORDINATE_PAIR.findAll(doc["geometrie_ll"].text().orEmpty()).forEach { match ->
+                    val lon = match.groupValues[1].toDouble()
+                    val lat = match.groupValues[2].toDouble()
+                    west = minOf(west, lon); east = maxOf(east, lon); south = minOf(south, lat); north = maxOf(north, lat)
+                }
+                if (!(west < east && south < north) || west < -180 || east > 180 || south < -85 || north > 85) return@mapNotNull null
+                MapCity(
+                    id = "pdok-${doc["id"].text() ?: name}".take(64),
+                    name = name,
+                    detail = listOfNotNull(
+                        doc["gemeentenaam"].text()?.takeIf { !it.equals(name, ignoreCase = true) },
+                        doc["provincienaam"].text(),
+                    ).joinToString(" · "),
+                    boundsWgs84 = listOf(west, south, east, north),
+                )
+            }
+        }
+
+        private fun overlaps(a: List<Double>, b: List<Double>): Boolean =
+            a.size == 4 && b.size == 4 && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
         internal fun parsePhotonCities(payload: JsonObject): List<MapCity> {
             val seen = HashSet<String>()
