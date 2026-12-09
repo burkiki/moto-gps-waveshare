@@ -429,4 +429,6 @@
     <string name="fuel_stop_reached">Reached; on to your destination</string>
     <string name="fuel_remove_stop">Remove stop</string>
     <string name="fuel_stop_arrival">You have reached %1$s. Afterwards, continue to your destination.</string>
+    <string name="planning_step_routes">Calculating routes…</string>
+    <string name="planning_step_traffic">Adding live traffic…</string>
 </resources>

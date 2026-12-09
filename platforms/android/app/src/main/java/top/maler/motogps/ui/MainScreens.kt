@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Work
 import top.maler.motogps.app.FavoriteSlot
+import top.maler.motogps.app.PlanningStep
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -413,7 +414,19 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
                         Column {
                             Text(str(R.string.planning_route))
-                            Text(str(if (model.isBuiltinRouting) R.string.getting_location else R.string.getting_location_traffic), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                str(
+                                    when {
+                                        !model.isBuiltinRouting -> R.string.getting_location_traffic
+                                        model.planningStep == PlanningStep.LOCATION -> R.string.getting_location
+                                        model.planningStep == PlanningStep.ROUTES -> R.string.planning_step_routes
+                                        else -> R.string.planning_step_traffic
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("planning-step"),
+                            )
                         }
                     }
                 }

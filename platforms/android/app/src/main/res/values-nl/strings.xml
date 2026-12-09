@@ -428,4 +428,6 @@
     <string name="fuel_stop_reached">Bereikt; door naar je bestemming</string>
     <string name="fuel_remove_stop">Stop verwijderen</string>
     <string name="fuel_stop_arrival">Je bent bij %1$s. Rij daarna door naar je bestemming.</string>
+    <string name="planning_step_routes">Routes berekenen…</string>
+    <string name="planning_step_traffic">Live verkeer ophalen…</string>
 </resources>

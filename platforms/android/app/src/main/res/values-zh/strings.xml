@@ -428,4 +428,6 @@
     <string name="fuel_stop_reached">已到达，继续前往目的地</string>
     <string name="fuel_remove_stop">移除停靠点</string>
     <string name="fuel_stop_arrival">已到达 %1$s。之后继续前往目的地。</string>
+    <string name="planning_step_routes">正在计算路线…</string>
+    <string name="planning_step_traffic">正在获取实时路况…</string>
 </resources>

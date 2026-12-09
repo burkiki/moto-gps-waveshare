@@ -410,9 +410,11 @@ class AppModel(private val context: Context) {
 
     fun updateDestinationQuery(value: String) {
         if (isNavigationActive || isUpdatingGateway) return
+        val wasEmpty = destinationQuery.isBlank()
         destinationQuery = value
         navigationFailure = null
         val query = value.trim()
+        if (wasEmpty && query.isNotEmpty()) searchLocation.warmUpForRoutePlanning()
         if (selectedPlace?.name == query) {
             placeSearchJob?.cancel()
             placeResults = emptyList()
@@ -787,6 +789,10 @@ class AppModel(private val context: Context) {
         isSearchingFuel = false
     }
 
+    /** What route planning is waiting for, shown while it loads. */
+    var planningStep by mutableStateOf(PlanningStep.LOCATION)
+        private set
+
     fun clearRecentPlaces() {
         recentPlaces = emptyList()
         preferences.remove(RECENT_PLACES_KEY)
@@ -853,6 +859,7 @@ class AppModel(private val context: Context) {
         routePreviewFailure = null
         navigationFailure = null
         isPlanningRoutePreview = true
+        planningStep = PlanningStep.LOCATION
 
         if (searchLocationStatus == SearchLocationStatus.PERMISSION_DENIED) {
             failRoutePreview(str(R.string.err_location_required_plan))
@@ -882,8 +889,14 @@ class AppModel(private val context: Context) {
         val generation = routePreviewGeneration
         routePreviewJob = scope.launch {
             try {
+                planningStep = PlanningStep.ROUTES
                 val routes = stopover?.let { listOf(it.plan(request)) }
                     ?: gpxRoute?.let { listOf(it.plan(origin)) }
+                    ?: (client as? DirectOsmClient)?.let { osm ->
+                        val plain = osm.routeOptionsWithoutTraffic(request)
+                        if (hasLiveTraffic) planningStep = PlanningStep.TRAFFIC
+                        osm.withTraffic(plain)
+                    }
                     ?: client.routeOptions(request)
                 val current = selectedPlace
                 if (current == null || placeIdentity(current) != placeIdentity) return@launch
@@ -1127,3 +1140,5 @@ class AppModel(private val context: Context) {
 }
 
 enum class FavoriteSlot(val key: String) { HOME("home"), WORK("work") }
+
+enum class PlanningStep { LOCATION, ROUTES, TRAFFIC }

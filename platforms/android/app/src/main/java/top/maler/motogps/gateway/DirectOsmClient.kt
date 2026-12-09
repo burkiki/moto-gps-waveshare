@@ -67,12 +67,19 @@ class DirectOsmClient(
         return RouteEnvelope(requestId = request.requestId, route = withTimeoutOrNull(TRAFFIC_WAIT_MS) { traffic.withTraffic(route) } ?: route)
     }
 
-    override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> = coroutineScope {
+    override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> = withTraffic(routeOptionsWithoutTraffic(request))
+
+    suspend fun routeOptionsWithoutTraffic(request: RouteRequest): List<RoutePlan> {
         val seen = HashSet<String>()
-        parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
+        return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
             .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
             .ifEmpty { throw GatewayException.InvalidResponse() }
-            .map { plan -> async { withTimeoutOrNull(TRAFFIC_WAIT_MS) { traffic.withTraffic(plan) } ?: plan } }
+    }
+
+    /** Live traffic for each route when a TomTom key is set; never waits more than 5 s. */
+    suspend fun withTraffic(plans: List<RoutePlan>): List<RoutePlan> = coroutineScope {
+        if (!traffic.isConfigured) return@coroutineScope plans
+        plans.map { plan -> async { withTimeoutOrNull(TRAFFIC_WAIT_MS) { traffic.withTraffic(plan) } ?: plan } }
             .map { it.await() }
     }
 

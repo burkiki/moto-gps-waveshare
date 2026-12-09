@@ -125,6 +125,8 @@ enum class SearchLocationStatus { PREPARING, AVAILABLE, PERMISSION_DENIED, UNAVA
  * navigation keeps its separate continuous source and foreground service.
  */
 private const val FRESH_FIX_WAIT_MS = 10_000L
+private const val PLANNING_FIX_AGE_MS = 2 * 60_000L
+private const val PLANNING_FIX_ACCURACY_M = 300f
 
 class SearchLocationBiasSource(private val context: Context) {
     var onLocationChange: ((WGS84Point?) -> Unit)? = null
@@ -153,23 +155,38 @@ class SearchLocationBiasSource(private val context: Context) {
         request(preferSatellite = false)
     }
 
+    private var warming = false
+
     fun refresh() {
         if (!context.hasAnyLocationPermission()) return
+        if (warming) return // The GPS warm-up will deliver a better fix shortly.
         if (latestPoint == null) setStatus(SearchLocationStatus.PREPARING)
         request(preferSatellite = false)
+    }
+
+    /**
+     * Starts a GPS fix while the rider is still typing a destination, so one
+     * is ready when they pick it. Keeps the current search bias meanwhile.
+     */
+    fun warmUpForRoutePlanning() {
+        if (warming || !context.hasAnyLocationPermission() || manager == null || enabledProviders().isEmpty()) return
+        if (recentFix(PLANNING_FIX_AGE_MS, PLANNING_FIX_ACCURACY_M) != null) return
+        warming = true
+        request(preferSatellite = true)
     }
 
     /** Route alternatives must start where the rider is now, not at the search bias. */
     fun refreshForRoutePlanning(): Boolean {
         if (!context.hasAnyLocationPermission() || manager == null || enabledProviders().isEmpty()) return false
-        // A fix from the last minute is where the rider still is: plan at once.
-        recentFix(maximumAgeMs = 60_000, maximumAccuracyM = 150f)?.let { fix ->
+        // A recent fix is close enough: the live position is checked again at Start.
+        recentFix(PLANNING_FIX_AGE_MS, PLANNING_FIX_ACCURACY_M)?.let { fix ->
             publish(WGS84Point(longitudeDeg = fix.longitude, latitudeDeg = fix.latitude), SearchLocationStatus.AVAILABLE)
             return false
         }
         latestPoint = null
         setStatus(SearchLocationStatus.PREPARING)
-        request(preferSatellite = true)
+        // A warm-up already under way delivers its fix here; restarting it would lose time.
+        if (!warming) request(preferSatellite = true)
         return true
     }
 
@@ -282,6 +299,9 @@ class SearchLocationBiasSource(private val context: Context) {
     }
 
     private fun publish(point: WGS84Point?, newStatus: SearchLocationStatus) {
+        warming = false
+        // A failed warm-up must not wipe a usable search-bias location.
+        if (point == null && latestPoint != null && status == SearchLocationStatus.AVAILABLE) return
         latestPoint = point
         setStatus(newStatus)
         onLocationChange?.invoke(point)
