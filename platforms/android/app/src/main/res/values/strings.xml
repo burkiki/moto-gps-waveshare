@@ -381,4 +381,10 @@
     <string name="voice_rerouted">Route recalculated.</string>
     <string name="voice_guidance">Voice guidance</string>
     <string name="voice_guidance_hint">Spoken turn prompts through the phone or a Bluetooth helmet intercom</string>
+    <string name="favorites">Favourites</string>
+    <string name="favorite_home">Home</string>
+    <string name="favorite_work">Work</string>
+    <string name="favorite_unset_hint">Search for a place, then save it on the route screen</string>
+    <string name="save_as">Save as %1$s</string>
+    <string name="saved_as">Saved as %1$s</string>
 </resources>

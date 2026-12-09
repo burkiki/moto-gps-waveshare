@@ -16,6 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import top.maler.motogps.BuildConfig
 import top.maler.motogps.ble.BleCommandDisposition
 import top.maler.motogps.ble.BleDeviceSnapshot
@@ -439,6 +441,33 @@ class AppModel(private val context: Context) {
         clearRoutePreviewState()
     }
 
+    /** Home and work, one tap from the home screen. */
+    var favorites by mutableStateOf(loadFavorites())
+        private set
+
+    fun favorite(slot: FavoriteSlot): PlaceSearchResult? = favorites[slot]
+
+    fun setFavorite(slot: FavoriteSlot, place: PlaceSearchResult?) {
+        favorites = if (place == null) favorites - slot else favorites + (slot to place.copy(distanceM = null))
+        preferences.putString(
+            FAVORITES_KEY,
+            gatewayJson.encodeToString(
+                MapSerializer(String.serializer(), PlaceSearchResult.serializer()),
+                favorites.mapKeys { it.key.key },
+            ),
+        )
+    }
+
+    fun isFavorite(slot: FavoriteSlot, place: PlaceSearchResult): Boolean =
+        favorites[slot]?.let { placeIdentity(it) == placeIdentity(place) } == true
+
+    private fun loadFavorites(): Map<FavoriteSlot, PlaceSearchResult> = runCatching {
+        val raw = preferences.getString(FAVORITES_KEY) ?: return emptyMap()
+        gatewayJson.decodeFromString(MapSerializer(String.serializer(), PlaceSearchResult.serializer()), raw)
+            .mapNotNull { (key, place) -> FavoriteSlot.entries.firstOrNull { it.key == key }?.let { it to place } }
+            .toMap()
+    }.getOrDefault(emptyMap())
+
     fun clearRecentPlaces() {
         recentPlaces = emptyList()
         preferences.remove(RECENT_PLACES_KEY)
@@ -735,6 +764,7 @@ class AppModel(private val context: Context) {
     companion object {
         private const val RECENT_PLACES_KEY = "MotoGPS.RecentPlaces.v1"
         private const val VOICE_KEY = "voice-guidance-v1"
+        private const val FAVORITES_KEY = "favorites-v1"
 
         fun deduplicated(places: List<PlaceSearchResult>): List<PlaceSearchResult> {
             val seen = HashSet<String>()
@@ -745,3 +775,5 @@ class AppModel(private val context: Context) {
             if (place.id.isNotEmpty()) "id:${place.id}" else "geo:${place.name}|${place.location.longitudeDeg}|${place.location.latitudeDeg}"
     }
 }
+
+enum class FavoriteSlot(val key: String) { HOME("home"), WORK("work") }

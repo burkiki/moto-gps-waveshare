@@ -380,4 +380,10 @@
     <string name="voice_rerouted">已重新规划路线。</string>
     <string name="voice_guidance">语音导航</string>
     <string name="voice_guidance_hint">通过手机或蓝牙头盔对讲播报转弯提示</string>
+    <string name="favorites">收藏</string>
+    <string name="favorite_home">家</string>
+    <string name="favorite_work">公司</string>
+    <string name="favorite_unset_hint">搜索地点后，在路线页面保存</string>
+    <string name="save_as">设为%1$s</string>
+    <string name="saved_as">已设为%1$s</string>
 </resources>

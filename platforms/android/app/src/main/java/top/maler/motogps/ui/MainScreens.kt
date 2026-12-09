@@ -45,6 +45,9 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Work
+import top.maler.motogps.app.FavoriteSlot
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -191,6 +194,24 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                     }
                 }
             } else {
+                section("favorites", header = str(R.string.favorites)) {
+                    FavoriteSlot.entries.forEachIndexed { index, slot ->
+                        if (index > 0) SectionDivider()
+                        val place = model.favorite(slot)
+                        ActionRow(
+                            title = favoriteName(slot),
+                            icon = if (slot == FavoriteSlot.HOME) Icons.Outlined.Home else Icons.Outlined.Work,
+                            subtitle = place?.name ?: str(R.string.favorite_unset_hint),
+                            enabled = true,
+                            showChevron = place != null,
+                            onClick = if (place != null) {
+                                { focusManager.clearFocus(); model.selectPlace(place) }
+                            } else {
+                                { searchFocus.requestFocus() }
+                            },
+                        )
+                    }
+                }
                 if (model.recentPlaces.isEmpty()) {
                     item(key = "empty") {
                         EmptyState(Icons.Outlined.Map, str(R.string.choose_destination), str(R.string.choose_destination_hint))
@@ -272,6 +293,9 @@ private fun SearchField(
     )
 }
 
+private fun favoriteName(slot: FavoriteSlot): String =
+    str(if (slot == FavoriteSlot.HOME) R.string.favorite_home else R.string.favorite_work)
+
 @Composable
 private fun PlaceRow(place: PlaceSearchResult, recent: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     ActionRow(
@@ -317,6 +341,27 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             section("destination", header = str(R.string.from_my_location)) {
                 ActionRow(place.name, Icons.Default.LocationOn, iconTint = MotoColors.Red, subtitle = placeSubtitle(place), showChevron = false)
+                SectionDivider()
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("save-favorite"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FavoriteSlot.entries.forEach { slot ->
+                        val saved = model.isFavorite(slot, place)
+                        FilterChip(
+                            selected = saved,
+                            onClick = { model.setFavorite(slot, if (saved) null else place) },
+                            label = { Text(str(if (saved) R.string.saved_as else R.string.save_as, favoriteName(slot))) },
+                            leadingIcon = {
+                                Icon(
+                                    if (slot == FavoriteSlot.HOME) Icons.Outlined.Home else Icons.Outlined.Work,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                        )
+                    }
+                }
             }
             if (model.supportsRouteAvoidance) {
                 section("avoid", header = str(R.string.route_avoid)) {

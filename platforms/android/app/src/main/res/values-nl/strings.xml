@@ -380,4 +380,10 @@
     <string name="voice_rerouted">Route herberekend.</string>
     <string name="voice_guidance">Gesproken aanwijzingen</string>
     <string name="voice_guidance_hint">Gesproken afslagen via de telefoon of een Bluetooth-helmintercom</string>
+    <string name="favorites">Favorieten</string>
+    <string name="favorite_home">Thuis</string>
+    <string name="favorite_work">Werk</string>
+    <string name="favorite_unset_hint">Zoek een plaats en sla die op in het routescherm</string>
+    <string name="save_as">Opslaan als %1$s</string>
+    <string name="saved_as">Opgeslagen als %1$s</string>
 </resources>
