@@ -124,6 +124,8 @@ enum class SearchLocationStatus { PREPARING, AVAILABLE, PERMISSION_DENIED, UNAVA
  * One coarse, recent point for POI ranking and the route-preview origin. Real
  * navigation keeps its separate continuous source and foreground service.
  */
+private const val FRESH_FIX_WAIT_MS = 10_000L
+
 class SearchLocationBiasSource(private val context: Context) {
     var onLocationChange: ((WGS84Point?) -> Unit)? = null
     var onStatusChange: ((SearchLocationStatus) -> Unit)? = null
@@ -160,6 +162,11 @@ class SearchLocationBiasSource(private val context: Context) {
     /** Route alternatives must start where the rider is now, not at the search bias. */
     fun refreshForRoutePlanning(): Boolean {
         if (!context.hasAnyLocationPermission() || manager == null || enabledProviders().isEmpty()) return false
+        // A fix from the last minute is where the rider still is: plan at once.
+        recentFix(maximumAgeMs = 60_000, maximumAccuracyM = 150f)?.let { fix ->
+            publish(WGS84Point(longitudeDeg = fix.longitude, latitudeDeg = fix.latitude), SearchLocationStatus.AVAILABLE)
+            return false
+        }
         latestPoint = null
         setStatus(SearchLocationStatus.PREPARING)
         request(preferSatellite = true)
@@ -188,15 +195,27 @@ class SearchLocationBiasSource(private val context: Context) {
         var pending = 0
         var delivered = false
 
+        fun deliver(location: Location) {
+            delivered = true
+            cancel()
+            publish(WGS84Point(longitudeDeg = location.longitude, latitudeDeg = location.latitude), SearchLocationStatus.AVAILABLE)
+        }
+
+        // No fresh fix (indoors, GPS still starting): a fix from the last
+        // 10 minutes beats failing and making the rider retry.
+        fun fallBack() {
+            if (current != generation || delivered) return
+            val cached = recentFix(maximumAgeMs = 10 * 60_000, maximumAccuracyM = 2_000f)
+            if (cached != null) deliver(cached) else publish(null, SearchLocationStatus.UNAVAILABLE)
+        }
+
         fun finish(location: Location?) {
             if (current != generation || delivered) return
             if (location != null && location.isUsableFix() && location.accuracy <= 2_000) {
-                delivered = true
-                cancel()
-                publish(WGS84Point(longitudeDeg = location.longitude, latitudeDeg = location.latitude), SearchLocationStatus.AVAILABLE)
+                deliver(location)
             } else {
                 pending -= 1
-                if (pending <= 0) publish(null, SearchLocationStatus.UNAVAILABLE)
+                if (pending <= 0) fallBack()
             }
         }
 
@@ -213,6 +232,7 @@ class SearchLocationBiasSource(private val context: Context) {
 
         val providers = enabledProviders()
         pending = providers.size
+        if (preferSatellite && providers.isNotEmpty()) handler.postDelayed({ fallBack() }, FRESH_FIX_WAIT_MS)
         if (providers.isEmpty()) {
             publish(null, SearchLocationStatus.UNAVAILABLE)
             return
@@ -242,6 +262,17 @@ class SearchLocationBiasSource(private val context: Context) {
                 }, 30_000)
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun recentFix(maximumAgeMs: Long, maximumAccuracyM: Float): Location? {
+        val locationManager = manager ?: return null
+        val now = android.os.SystemClock.elapsedRealtimeNanos()
+        return runCatching {
+            enabledProviders().mapNotNull { locationManager.getLastKnownLocation(it) }
+                .filter { it.isUsableFix() && it.accuracy <= maximumAccuracyM && (now - it.elapsedRealtimeNanos) / 1_000_000 <= maximumAgeMs }
+                .maxByOrNull { it.elapsedRealtimeNanos }
+        }.getOrNull()
     }
 
     private fun setStatus(newStatus: SearchLocationStatus) {

@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -62,7 +63,8 @@ class DirectOsmClient(
     override suspend fun route(request: RouteRequest): RouteEnvelope {
         val routes = parseValhallaRoutes(fetchRoutes(request, alternates = 0), clock(), maximumRoutes = 1, avoid = request.avoid)
         // With the rider's TomTom key, live traffic and a traffic-aware ETA are added.
-        return RouteEnvelope(requestId = request.requestId, route = traffic.withTraffic(routes.first()))
+        val route = routes.first()
+        return RouteEnvelope(requestId = request.requestId, route = withTimeoutOrNull(TRAFFIC_WAIT_MS) { traffic.withTraffic(route) } ?: route)
     }
 
     override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> = coroutineScope {
@@ -70,7 +72,7 @@ class DirectOsmClient(
         parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
             .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
             .ifEmpty { throw GatewayException.InvalidResponse() }
-            .map { plan -> async { traffic.withTraffic(plan) } }
+            .map { plan -> async { withTimeoutOrNull(TRAFFIC_WAIT_MS) { traffic.withTraffic(plan) } ?: plan } }
             .map { it.await() }
     }
 
@@ -298,7 +300,23 @@ class DirectOsmClient(
         return postJson("/route", body, ROUTE_TIMEOUT_S)
     }
 
-    private suspend fun postJson(path: String, body: JsonObject, timeoutS: Long): JsonObject {
+    /**
+     * The free public Valhalla server sometimes stalls or answers 5xx under
+     * load; one quick retry usually lands. "No route" (400) is not retried.
+     */
+    private suspend fun postJson(path: String, body: JsonObject, timeoutS: Long): JsonObject =
+        try {
+            postJsonOnce(path, body, timeoutS)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: GatewayException.Rejected) {
+            throw error
+        } catch (error: Exception) {
+            delay(RETRY_DELAY_MS)
+            postJsonOnce(path, body, timeoutS)
+        }
+
+    private suspend fun postJsonOnce(path: String, body: JsonObject, timeoutS: Long): JsonObject {
         val url = routerUrl.trimEnd('/').plus(path).toHttpUrl()
         val call = Request.Builder().url(url)
             .header("Accept", "application/json")
@@ -337,7 +355,10 @@ class DirectOsmClient(
         private val COORDINATE_PAIR = Regex("""(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)""")
         private val POINT = Regex("""POINT\(\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s*\)""")
         private const val USER_AGENT = "Glimpse-Android/0.4 (+https://github.com/mx3353672833-debug/moto-gps-waveshare)"
-        private const val ROUTE_TIMEOUT_S = 25L
+        private const val ROUTE_TIMEOUT_S = 15L
+        private const val RETRY_DELAY_MS = 800L
+        /** The route list never waits longer than this for TomTom's traffic. */
+        private const val TRAFFIC_WAIT_MS = 5_000L
         private const val TRACE_TIMEOUT_S = 20L
         private const val MAXIMUM_LOCATIONS = 20
 

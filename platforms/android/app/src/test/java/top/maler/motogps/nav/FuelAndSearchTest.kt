@@ -121,4 +121,25 @@ class FuelAndSearchTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun aBusyRouteServerIsRetriedOnceButNoRouteIsNot() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setBody(resource("valhalla/route-westerpark-to-dam.json")))
+        server.enqueue(MockResponse().setResponseCode(400))
+        server.start()
+        try {
+            val client = DirectOsmClient(routerUrl = server.url("/").toString())
+            val a = WGS84Point(longitudeDeg = 4.8720, latitudeDeg = 52.3790)
+            val b = WGS84Point(longitudeDeg = 4.8932, latitudeDeg = 52.3729)
+            assertEquals(6_980.0, client.routeBetween(a, b, top.maler.motogps.model.RouteAvoidance()).totalDistanceM, 1.0)
+            assertEquals(2, server.requestCount)
+            val noRoute = runCatching { client.routeBetween(a, b, top.maler.motogps.model.RouteAvoidance()) }.exceptionOrNull()
+            assertTrue(noRoute is top.maler.motogps.gateway.GatewayException.Rejected)
+            assertEquals(3, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
 }
