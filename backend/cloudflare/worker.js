@@ -6,6 +6,7 @@ import { createAmapPlacesProvider } from "../src/amap-places.js";
 import { createAmapCitiesProvider } from "../src/amap-cities.js";
 import { transformAmapRouteV2, transformAmapRouteOptionsV2 } from "../src/amap-transformer.js";
 import { createMapTileProvider } from "../src/map-tiles.js";
+import { createPhotonProvider, createValhallaProvider } from "../src/osm-provider.js";
 import fixture from "../fixtures/amap-route-v2.json";
 import { createR2Storage } from "./r2-storage.js";
 
@@ -45,6 +46,15 @@ function createApp(env) {
     if (typeof key !== "string" || !key.trim()) throw new Error("AMAP_WEB_SERVICE_KEY is required");
     provider = { ...createAmapProvider({ key }), ...createAmapPlacesProvider({ key }),
       ...createAmapCitiesProvider({ key }) };
+  } else if (mode === "osm") {
+    const timeout = (name) => (env[name] === undefined ? undefined : Number(env[name]));
+    provider = {
+      ...createValhallaProvider({ endpoint: env.MOTO_OSM_ROUTER_URL || undefined,
+        costing: env.MOTO_OSM_COSTING || undefined, language: env.MOTO_OSM_LANGUAGE || undefined,
+        timeoutMs: timeout("MOTO_OSM_ROUTER_TIMEOUT_MS") }),
+      ...createPhotonProvider({ endpoint: env.MOTO_OSM_GEOCODER_URL || undefined,
+        timeoutMs: timeout("MOTO_OSM_GEOCODER_TIMEOUT_MS") }),
+    };
   } else if (mode === "fixture") {
     provider = {
       async planRoute() { return transformAmapRouteV2(fixture, { generatedAtMs: Date.now() }); },
@@ -60,7 +70,7 @@ function createApp(env) {
     throw new Error("unsupported MOTO_PROVIDER");
   }
   // Fixture and disabled modes must stay offline even with the production 'auto' variable.
-  const mapUrl = mode === "amap" ? (env.MOTO_MAP_PMTILES_URL ?? "auto") : "disabled";
+  const mapUrl = mode === "amap" || mode === "osm" ? (env.MOTO_MAP_PMTILES_URL ?? "auto") : "disabled";
   if (mapUrl !== "disabled") createR2Storage(env.MAP_CACHE); // Validate the binding without I/O.
   function maps(ctx) {
     return createMapTileProvider({ url: mapUrl, scheduleRefresh: false, fetchImpl: mapFetch,

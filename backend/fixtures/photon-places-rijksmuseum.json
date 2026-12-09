@@ -1,0 +1,62 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 29989787,
+    "osm_key": "tourism",
+    "osm_value": "museum",
+    "type": "house",
+    "name": "Rijksmuseum",
+    "street": "Paulus Potterstraat",
+    "locality": "Museumkwartier",
+    "district": "Zuid",
+    "city": "Amsterdam",
+    "state": "North Holland",
+    "country": "Netherlands",
+    "postcode": "1071 CZ",
+    "countrycode": "NL",
+    "extent": [
+     4.8834356,
+     52.3608067,
+     4.8865559,
+     52.3589151
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.8850395,
+     52.3598431
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 3303180667,
+    "osm_key": "railway",
+    "osm_value": "tram_stop",
+    "type": "house",
+    "name": "Rijksmuseum",
+    "street": "Weteringschans",
+    "district": "Centrum",
+    "city": "Amsterdam",
+    "state": "North Holland",
+    "country": "Netherlands",
+    "postcode": "1017 RS",
+    "countrycode": "NL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.8863802,
+     52.3612917
+    ]
+   }
+  }
+ ]
+}

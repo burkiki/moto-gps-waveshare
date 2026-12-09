@@ -169,13 +169,21 @@ class GatewayClient(
         return url
     }
 
-    private fun get(url: HttpUrl) = Request.Builder().url(url).header("Accept", "application/json").get().build()
+    private fun get(url: HttpUrl) = Request.Builder().url(url).header("Accept", "application/json")
+        .header("Accept-Language", acceptLanguage()).get().build()
+
+    /** Lets gateways that support it (OSM mode) answer in the rider's language. */
+    private fun acceptLanguage(): String {
+        val tag = Locale.getDefault().toLanguageTag()
+        return if (tag.startsWith("en")) tag else "$tag, en;q=0.5"
+    }
 
     private suspend fun post(path: String, body: RouteRequest, timeoutSeconds: Long): Response {
         val json = gatewayJson.encodeToString(RouteRequest.serializer(), body)
         val request = Request.Builder()
             .url(endpoint(path))
             .header("Accept", "application/json")
+            .header("Accept-Language", acceptLanguage())
             .post(json.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         return execute(request, timeoutSeconds)
