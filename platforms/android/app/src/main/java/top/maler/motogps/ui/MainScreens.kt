@@ -46,6 +46,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Work
 import top.maler.motogps.app.FavoriteSlot
 import androidx.compose.material.icons.outlined.Language
@@ -104,6 +106,8 @@ class ScreenActions(
     val openDataUse: () -> Unit,
     val openAppSettings: () -> Unit,
     val requestLocation: () -> Unit,
+    val importGpx: () -> Unit = {},
+    val exportGpx: () -> Unit = {},
 )
 
 // ------------------------------------------------------------- home
@@ -234,6 +238,15 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                 section("tools", footer = str(R.string.tools_footer)) {
                     DeviceSummaryRow(model, actions.openDevice)
                     SectionDivider()
+                    if (model.isBuiltinRouting) {
+                        ActionRow(
+                            str(R.string.gpx_import),
+                            Icons.Outlined.Route,
+                            subtitle = model.gpxFailure ?: str(R.string.gpx_import_subtitle),
+                            onClick = actions.importGpx,
+                        )
+                        SectionDivider()
+                    }
                     ActionRow(
                         str(R.string.maps_offline),
                         Icons.Outlined.Map,
@@ -341,8 +354,12 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             section("destination", header = str(R.string.from_my_location)) {
                 ActionRow(place.name, Icons.Default.LocationOn, iconTint = MotoColors.Red, subtitle = placeSubtitle(place), showChevron = false)
-                SectionDivider()
-                FlowRow(
+                if (model.hasRoutePreview) {
+                    SectionDivider()
+                    ActionRow(str(R.string.gpx_export), Icons.Outlined.FileDownload, onClick = actions.exportGpx)
+                }
+                if (model.gpxRoute == null) SectionDivider()
+                if (model.gpxRoute == null) FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("save-favorite"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

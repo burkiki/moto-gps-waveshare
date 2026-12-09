@@ -386,4 +386,12 @@
     <string name="favorite_unset_hint">搜索地点后，在路线页面保存</string>
     <string name="save_as">设为%1$s</string>
     <string name="saved_as">已设为%1$s</string>
+    <string name="gpx_import">导入 GPX 路线</string>
+    <string name="gpx_import_subtitle">跟随从 Kurviger、Calimoto 或其他应用导出的骑行路线</string>
+    <string name="gpx_export">导出为 GPX</string>
+    <string name="gpx_export_failed">GPX 文件保存失败</string>
+    <string name="gpx_unreadable">无法读取此 GPX 文件</string>
+    <string name="gpx_needs_builtin">GPX 路线需要使用内置路线服务</string>
+    <string name="gpx_route_subtitle">GPX 路线 · %1$s</string>
+    <string name="gpx_join_route">并入 GPX 路线</string>
 </resources>

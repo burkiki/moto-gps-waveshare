@@ -387,4 +387,12 @@
     <string name="favorite_unset_hint">Search for a place, then save it on the route screen</string>
     <string name="save_as">Save as %1$s</string>
     <string name="saved_as">Saved as %1$s</string>
+    <string name="gpx_import">Import GPX route</string>
+    <string name="gpx_import_subtitle">Follow a ride exported from Kurviger, Calimoto or another app</string>
+    <string name="gpx_export">Export as GPX</string>
+    <string name="gpx_export_failed">Could not save the GPX file</string>
+    <string name="gpx_unreadable">This GPX file could not be read</string>
+    <string name="gpx_needs_builtin">GPX routes need built-in routing</string>
+    <string name="gpx_route_subtitle">GPX route · %1$s</string>
+    <string name="gpx_join_route">Join the GPX route</string>
 </resources>

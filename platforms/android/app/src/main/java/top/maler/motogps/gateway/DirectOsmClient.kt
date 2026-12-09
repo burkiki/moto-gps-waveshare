@@ -70,6 +70,61 @@ class DirectOsmClient(
     }
 
     /**
+     * A navigable route that follows a GPX ride. Recorded or drawn tracks are
+     * map-matched (Valhalla trace_route) in pieces of up to 150 km; sparse
+     * route points are routed between, at most 20 per request.
+     */
+    suspend fun followTrack(track: GpxTrack): RoutePlan = coroutineScope {
+        val parts = if (track.dense) {
+            val points = Gpx.thinned(track.points)
+            traceChunks(cumulativeDistances(points)).map { range ->
+                async {
+                    val body = buildJsonObject {
+                        put("encoded_polyline", encodePolyline6(points.subList(range.first, range.last + 1)))
+                        put("shape_match", "map_snap")
+                        put("costing", "motorcycle")
+                        put("directions_options", directionsOptions())
+                    }
+                    parseValhallaRoutes(postJson("/trace_route", body, ROUTE_TIMEOUT_S), clock(), maximumRoutes = 1).first()
+                }
+            }
+        } else {
+            val windows = track.points.windowed(size = MAXIMUM_LOCATIONS, step = MAXIMUM_LOCATIONS - 1, partialWindows = true)
+                .filter { it.size >= 2 }
+            windows.map { window ->
+                async {
+                    val body = buildJsonObject {
+                        put("locations", buildJsonArray {
+                            window.forEachIndexed { i, point ->
+                                add(buildJsonObject {
+                                    put("lat", point.latitudeDeg); put("lon", point.longitudeDeg)
+                                    put("type", if (i == 0 || i == window.lastIndex) "break" else "through")
+                                })
+                            }
+                        })
+                        put("costing", "motorcycle")
+                        put("directions_options", directionsOptions())
+                    }
+                    parseValhallaRoutes(postJson("/route", body, ROUTE_TIMEOUT_S), clock(), maximumRoutes = 1).first()
+                }
+            }
+        }.map { it.await() }
+        stitch(parts, clock())
+    }
+
+    /** Route from [origin] to [destination] with the rider's avoid choices. */
+    suspend fun routeBetween(origin: WGS84Point, destination: WGS84Point, avoid: RouteAvoidance): RoutePlan =
+        parseValhallaRoutes(
+            fetchRoutes(RouteRequest(requestId = 1, origin = origin, destination = destination, avoid = avoid), alternates = 0),
+            clock(), maximumRoutes = 1, avoid = avoid,
+        ).first()
+
+    private fun directionsOptions() = buildJsonObject {
+        put("units", "kilometers")
+        put("language", valhallaLanguage())
+    }
+
+    /**
      * Posted speed limits along [plan], from Valhalla's map matching of the
      * route's own shape. Long routes are matched in pieces, because the public
      * server limits one trace to about 200 km. Missing limits leave gaps.
@@ -219,10 +274,7 @@ class DirectOsmClient(
             put("costing", "motorcycle")
             costingOptions(request.avoid)?.let { put("costing_options", it) }
             put("alternates", alternates)
-            put("directions_options", buildJsonObject {
-                put("units", "kilometers")
-                put("language", valhallaLanguage())
-            })
+            put("directions_options", directionsOptions())
         }
         return postJson("/route", body, ROUTE_TIMEOUT_S)
     }
@@ -268,6 +320,35 @@ class DirectOsmClient(
         private const val USER_AGENT = "Glimpse-Android/0.4 (+https://github.com/mx3353672833-debug/moto-gps-waveshare)"
         private const val ROUTE_TIMEOUT_S = 25L
         private const val TRACE_TIMEOUT_S = 20L
+        private const val MAXIMUM_LOCATIONS = 20
+
+        /** Joins consecutive pieces of one ride; only the last keeps its arrival. */
+        internal fun stitch(parts: List<RoutePlan>, generatedAtMs: Long): RoutePlan {
+            require(parts.isNotEmpty())
+            if (parts.size == 1) return parts[0]
+            val polyline = ArrayList<top.maler.motogps.model.GCJ02Point>()
+            val maneuvers = ArrayList<RouteManeuver>()
+            var offsetM = 0.0
+            var durationS = 0
+            parts.forEachIndexed { index, part ->
+                part.polyline.forEach { if (polyline.lastOrNull() != it) polyline += it }
+                part.maneuvers
+                    .filter { index == parts.lastIndex || it.type != ManeuverType.ARRIVE }
+                    .forEach { maneuvers += it.copy(id = (maneuvers.size + 1).toLong(), routeOffsetM = it.routeOffsetM + offsetM) }
+                offsetM += part.totalDistanceM
+                durationS += part.totalDurationS
+            }
+            val hash = MessageDigest.getInstance("SHA-256").digest(parts.joinToString("|") { it.routeId }.toByteArray())
+                .joinToString("") { "%02x".format(it) }.take(20)
+            return parts[0].copy(
+                routeId = "osm-$hash",
+                generatedAtMs = generatedAtMs,
+                totalDistanceM = (offsetM * 100).roundToInt() / 100.0,
+                totalDurationS = durationS.coerceAtLeast(1),
+                polyline = polyline,
+                maneuvers = maneuvers,
+            )
+        }
         private const val TRACE_CHUNK_M = 150_000.0
         private const val TRACE_CHUNK_POINTS = 4_000
 

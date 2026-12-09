@@ -1,6 +1,8 @@
 package top.maler.motogps.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,6 +48,12 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
     }
     LaunchedEffect(screen) { if (screen != MainScreen.HOME) focusManager.clearFocus() }
 
+    val importGpx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(model::importGpx)
+    }
+    val exportGpx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        uri?.let(model::exportGpx)
+    }
     val actions = ScreenActions(
         openCamera = { focusManager.clearFocus(); overlay = Overlay.CAMERA },
         openDevice = { focusManager.clearFocus(); overlay = Overlay.DEVICE },
@@ -54,6 +62,8 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
         openDataUse = { overlay = Overlay.DATA_USE },
         openAppSettings = platform.openAppSettings,
         requestLocation = platform.requestLocation,
+        importGpx = { importGpx.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream", "*/*")) },
+        exportGpx = { exportGpx.launch(gpxFileName(model.selectedPlace?.name ?: model.activeDestinationName)) },
     )
 
     // A ride keeps running in the background; Back never ends it silently.
@@ -93,3 +103,6 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
 }
 
 private fun mutableStateOfOverlay() = androidx.compose.runtime.mutableStateOf<Overlay?>(null)
+
+private fun gpxFileName(name: String): String =
+    name.replace(Regex("""[\\/:*?"<>|]"""), " ").trim().take(60).ifEmpty { "route" } + ".gpx"

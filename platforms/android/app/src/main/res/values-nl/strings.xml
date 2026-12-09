@@ -386,4 +386,12 @@
     <string name="favorite_unset_hint">Zoek een plaats en sla die op in het routescherm</string>
     <string name="save_as">Opslaan als %1$s</string>
     <string name="saved_as">Opgeslagen als %1$s</string>
+    <string name="gpx_import">GPX-route importeren</string>
+    <string name="gpx_import_subtitle">Volg een rit uit Kurviger, Calimoto of een andere app</string>
+    <string name="gpx_export">Exporteren als GPX</string>
+    <string name="gpx_export_failed">GPX-bestand kon niet worden opgeslagen</string>
+    <string name="gpx_unreadable">Dit GPX-bestand kan niet worden gelezen</string>
+    <string name="gpx_needs_builtin">GPX-routes werken alleen met ingebouwde routes</string>
+    <string name="gpx_route_subtitle">GPX-route · %1$s</string>
+    <string name="gpx_join_route">Sluit aan op de GPX-route</string>
 </resources>

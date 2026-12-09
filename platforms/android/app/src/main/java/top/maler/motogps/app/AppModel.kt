@@ -16,6 +16,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.coroutines.withContext
+import android.net.Uri
+import android.provider.OpenableColumns
+import top.maler.motogps.gateway.Gpx
+import top.maler.motogps.gateway.GpxException
+import top.maler.motogps.gateway.GpxTrack
+import top.maler.motogps.nav.GpxRoutePlanner
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import top.maler.motogps.BuildConfig
@@ -405,6 +412,7 @@ class AppModel(private val context: Context) {
         }
         if (selectedPlace?.name != query) {
             selectedPlace = null
+            gpxRoute = null
             clearRoutePreviewState()
         }
         schedulePlaceSearch(query, delayMs = 480)
@@ -422,6 +430,7 @@ class AppModel(private val context: Context) {
         isSearchingPlaces = false
         placeSearchFailure = null
         navigationFailure = null
+        gpxRoute = null
         selectedPlace = place
         destinationQuery = place.name
         placeResults = emptyList()
@@ -434,6 +443,7 @@ class AppModel(private val context: Context) {
         placeSearchJob?.cancel()
         destinationQuery = ""
         selectedPlace = null
+        gpxRoute = null
         placeResults = emptyList()
         isSearchingPlaces = false
         placeSearchFailure = null
@@ -467,6 +477,77 @@ class AppModel(private val context: Context) {
             .mapNotNull { (key, place) -> FavoriteSlot.entries.firstOrNull { it.key == key }?.let { it to place } }
             .toMap()
     }.getOrDefault(emptyMap())
+
+    // ------------------------------------------------------------- GPX
+
+    /** Set while the destination is a GPX ride instead of a searched place. */
+    var gpxRoute by mutableStateOf<GpxRoutePlanner?>(null)
+        private set
+
+    /** Shown on the home screen when a GPX file cannot be used. */
+    var gpxFailure by mutableStateOf<String?>(null)
+        private set
+
+    fun importGpx(uri: Uri) {
+        if (isNavigationActive || isUpdatingGateway) return
+        gpxFailure = null
+        val client = gatewayClient as? DirectOsmClient ?: run {
+            gpxFailure = str(R.string.gpx_needs_builtin)
+            return
+        }
+        scope.launch {
+            val track = try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { Gpx.parse(it, displayName(uri)) }
+                } ?: throw GpxException("unreadable")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                gpxFailure = str(R.string.gpx_unreadable)
+                return@launch
+            }
+            placeSearchJob?.cancel()
+            isSearchingPlaces = false
+            placeResults = emptyList()
+            navigationFailure = null
+            gpxRoute = GpxRoutePlanner(client, track) { routeAvoidance }
+            val end = track.points.last()
+            selectedPlace = PlaceSearchResult(
+                id = "gpx:${track.name.hashCode()}:${track.points.size}",
+                name = track.name,
+                displayArea = str(R.string.gpx_route_subtitle, formatDistance(gpxLengthM(track))),
+                location = end,
+            )
+            destinationQuery = track.name
+            planRoutePreview()
+        }
+    }
+
+    fun exportGpx(uri: Uri) {
+        val plan = runtime?.activePlan ?: selectedRoutePreview?.route ?: return
+        val name = if (isNavigationActive) activeDestinationName else selectedPlace?.name ?: "Glimpse"
+        scope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(Gpx.write(plan, name).toByteArray()) }
+                        ?: error("no output")
+                }
+            }.isSuccess
+            if (!ok) navigationFailure = str(R.string.gpx_export_failed)
+        }
+    }
+
+    fun dismissGpxFailure() {
+        gpxFailure = null
+    }
+
+    private fun gpxLengthM(track: GpxTrack): Double = track.points.zipWithNext { a, b -> Gpx.distanceM(a, b) }.sum()
+
+    private fun displayName(uri: Uri): String = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "GPX"
 
     fun clearRecentPlaces() {
         recentPlaces = emptyList()
@@ -562,7 +643,7 @@ class AppModel(private val context: Context) {
         val generation = routePreviewGeneration
         routePreviewJob = scope.launch {
             try {
-                val routes = client.routeOptions(request)
+                val routes = gpxRoute?.let { listOf(it.plan(origin)) } ?: client.routeOptions(request)
                 val current = selectedPlace
                 if (current == null || placeIdentity(current) != placeIdentity) return@launch
                 val candidates = routes.mapIndexed { index, route -> RoutePreviewCandidate(index, route) }
@@ -643,7 +724,7 @@ class AppModel(private val context: Context) {
         val runtime = SharedNavigationRuntime(
             scope = scope,
             locationSource = liveLocation,
-            routeProvider = PreviewSelectedRouteProvider(preview.route, origin, GatewayRouteProvider(client) { routeAvoidance }),
+            routeProvider = PreviewSelectedRouteProvider(preview.route, origin, gpxRoute ?: GatewayRouteProvider(client) { routeAvoidance }),
             speedLimitProvider = client::speedLimits,
         )
         bind(runtime)
