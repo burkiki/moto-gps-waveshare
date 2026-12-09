@@ -47,6 +47,7 @@ class DirectOsmClient(
     private val geocoderUrl: String = DEFAULT_GEOCODER_URL,
     private val http: OkHttpClient = GatewayClient.sharedHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val mapSource: ProtomapsSource = ProtomapsSource.shared,
 ) : GatewayClient(GatewayConfiguration.BUILTIN_OSM, http) {
 
     override suspend fun route(request: RouteRequest): RouteEnvelope {
@@ -86,9 +87,9 @@ class DirectOsmClient(
         return parsePhotonCities(getJson(url, PLACE_TIMEOUT_S))
     }
 
-    /** The round display's surrounding map needs a gateway; built-in mode has none. */
+    /** Road / building tiles for the round display, read from the Protomaps OpenStreetMap build. */
     override suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray =
-        throw GatewayException.HttpStatus(503)
+        mapSource.tileDocument(z, x, y).also { if (it.size > maximumBytes) throw GatewayException.ResponseTooLarge() }
 
     override suspend fun health(): GatewayHealth = GatewayHealth(status = "ok", readyForLiveNavigation = true)
 

@@ -229,7 +229,7 @@ open class GatewayClient(
                 .build()
         }
 
-        private suspend fun readBounded(response: Response, maximumBytes: Int): ByteArray =
+        internal suspend fun readBounded(response: Response, maximumBytes: Int): ByteArray =
             withContext(Dispatchers.IO) {
                 val source = response.body?.source() ?: return@withContext ByteArray(0)
                 val buffer = okio.Buffer()

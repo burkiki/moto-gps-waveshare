@@ -249,9 +249,6 @@ class AppModel(private val context: Context) {
 
     /** Routing straight from OpenStreetMap services on the phone, with no gateway server. */
     val isBuiltinRouting: Boolean get() = gatewayBaseUrl == GatewayConfiguration.BUILTIN_OSM
-
-    /** Map tiles for the round display and offline downloads need the rider's own gateway. */
-    val hasMapGateway: Boolean get() = isGatewayConfigured && !isBuiltinRouting
     val deviceReady: Boolean get() = device.isReady
 
     /** Navigation can start before BLE is ready; the link resynchronizes on reconnect. */

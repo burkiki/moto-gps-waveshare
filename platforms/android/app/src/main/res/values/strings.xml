@@ -367,6 +367,5 @@
     <string name="route_service">Route service</string>
     <string name="builtin_routing">Built-in: OpenStreetMap (Europe)</string>
     <string name="builtin_in_use">In use</string>
-    <string name="builtin_routing_footer">Routes and search come straight from the free OpenStreetMap services Valhalla and Photon; no server needed. There is no live traffic, and the round display shows no background map. For China, or for the surrounding map, enter your own gateway below.</string>
-    <string name="needs_own_gateway_maps">Needs your own gateway</string>
+    <string name="builtin_routing_footer">Routes and search come straight from the free OpenStreetMap services Valhalla and Photon, and the round display\'s surrounding map and offline maps come from Protomaps\' OpenStreetMap data, so no server is needed. There is no live traffic. For China, enter your own gateway below.</string>
 </resources>
