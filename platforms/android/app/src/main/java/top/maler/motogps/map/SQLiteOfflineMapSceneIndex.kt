@@ -1,5 +1,7 @@
 package top.maler.motogps.map
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
@@ -22,7 +24,7 @@ class SQLiteOfflineMapSceneIndex(file: File) : OfflineMapSceneQuerying {
         try {
             val valid = metadata("schema_version") == "1" && metadata("coordinate_system") == "GCJ-02" &&
                 database.version == 1
-            if (!valid) throw MapException("离线地图格式无效")
+            if (!valid) throw MapException(str(R.string.map_offline_invalid))
         } catch (error: Exception) {
             database.close()
             throw error

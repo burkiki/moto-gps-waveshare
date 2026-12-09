@@ -1,5 +1,7 @@
 package top.maler.motogps.location
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -50,7 +52,7 @@ class AndroidNavigationLocationSource(private val context: Context) : Navigation
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) = accept(location)
         override fun onProviderDisabled(provider: String) {
-            if (provider == LocationManager.GPS_PROVIDER) onFailure?.invoke("系统定位已关闭，请在设置中开启定位")
+            if (provider == LocationManager.GPS_PROVIDER) onFailure?.invoke(str(R.string.loc_disabled))
         }
         override fun onProviderEnabled(provider: String) = Unit
 
@@ -62,10 +64,10 @@ class AndroidNavigationLocationSource(private val context: Context) : Navigation
     override fun start(onFix: (NavigationFix) -> Unit, onFailure: (String) -> Unit) {
         stop()
         if (!context.hasFineLocationPermission()) {
-            throw NavigationSourceException("需要“精确位置”权限才能导航，请在系统设置中允许定位")
+            throw NavigationSourceException(str(R.string.loc_precise_required))
         }
         if (manager == null || !manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-            throw NavigationSourceException("系统定位已关闭，请在设置中开启定位")
+            throw NavigationSourceException(str(R.string.loc_disabled))
         }
         this.onFix = onFix
         this.onFailure = onFailure

@@ -1,5 +1,7 @@
 package top.maler.motogps.gateway
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -19,8 +21,8 @@ interface KeyValueStore {
 object GatewayConfiguration {
     const val PREFERENCES_KEY = "MotoGPS.GatewayBaseURL.v1"
 
-    private const val INVALID_ADDRESS = "请填写有效的 HTTPS 网关地址，不要包含账号、密码、查询参数或 #。"
-    private const val ENDPOINT_INSTEAD_OF_BASE = "请填写网关根地址，不要带 /healthz 或 /v1/... 接口路径。"
+    private val INVALID_ADDRESS: String get() = str(R.string.gw_invalid_address)
+    private val ENDPOINT_INSTEAD_OF_BASE: String get() = str(R.string.gw_endpoint_not_base)
 
     fun normalizedUrl(input: String): String {
         val value = input.trim()

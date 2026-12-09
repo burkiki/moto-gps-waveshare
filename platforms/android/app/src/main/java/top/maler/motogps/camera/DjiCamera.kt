@@ -1,5 +1,7 @@
 package top.maler.motogps.camera
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.annotation.SuppressLint
 import android.bluetooth.*
 import android.bluetooth.le.*
@@ -24,15 +26,15 @@ data class CameraStatus(val brand: Int = 0, val state: Int = 0, val name: String
         if (state == 3 && preRecording && peerCapabilities and (1L shl 13) != 0L) 12 else state
     val recording get() = state == 4 || state == 8
     val description get() = when (state) {
-        1 -> "正在连接"
-        2 -> "请检查相机连接和录像模式"
-        3 -> if (preRecording) "预录中" else "可以录像"
-        4 -> "正在录像"
-        5 -> "正在开始录像"
-        6 -> "正在停止录像"
-        7, 8 -> "相机指令未完成"
-        9 -> "已连接，等待相机状态"
-        else -> "未连接"
+        1 -> str(R.string.cam_connecting)
+        2 -> str(R.string.cam_check_connection)
+        3 -> if (preRecording) str(R.string.cam_prerecording) else str(R.string.cam_ready)
+        4 -> str(R.string.cam_recording)
+        5 -> str(R.string.cam_starting)
+        6 -> str(R.string.cam_stopping)
+        7, 8 -> str(R.string.cam_command_incomplete)
+        9 -> str(R.string.cam_waiting_status_connected)
+        else -> str(R.string.not_connected)
     }
 }
 
@@ -86,16 +88,16 @@ internal class DjiCamera(private val context: Context, private val update: (Came
                 !listOf("osmo","dji action","dji 360").any { deviceName.contains(it,true) }) return
             candidates = candidates + (result.device.address to deviceName.ifEmpty { "DJI Osmo" })
         }
-        override fun onScanFailed(errorCode: Int) { scanning = false; detail = "搜索未完成，请重试" }
+        override fun onScanFailed(errorCode: Int) { scanning = false; detail = str(R.string.cam_scan_incomplete) }
     }
-    private val endScan = Runnable { stopScan(); if (candidates.isEmpty()) detail = "未发现相机，可开启相机无线连接后再搜索" }
+    private val endScan = Runnable { stopScan(); if (candidates.isEmpty()) detail = str(R.string.cam_none_found) }
     fun scan() {
         if (!active) return
         stopScan()
-        if (!context.hasBluetoothPermissions()) { detail = "请允许蓝牙搜索"; return }
-        val scanner = manager.adapter?.bluetoothLeScanner ?: run { detail = "请开启蓝牙"; return }
+        if (!context.hasBluetoothPermissions()) { detail = str(R.string.cam_allow_bt); return }
+        val scanner = manager.adapter?.bluetoothLeScanner ?: run { detail = str(R.string.cam_enable_bt); return }
         candidates = emptyMap()
-        detail = "正在搜索附近的 Osmo"
+        detail = str(R.string.cam_searching_osmo)
         scanning = runCatching { scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCallback); true }.getOrDefault(false)
         main.postDelayed(endScan, 12_000)
     }
@@ -153,9 +155,9 @@ internal class DjiCamera(private val context: Context, private val update: (Came
         val remote = runCatching { manager.adapter?.getRemoteDevice(address) }.getOrNull() ?: return
         name = candidates[address] ?: remote.name ?: "DJI Osmo"
         token = Random.nextLong(1,0x100000000L)
-        detail = "正在连接 $name"; emit(1)
+        detail = str(R.string.cam_connecting_to, name); emit(1)
         gatt = runCatching { remote.connectGatt(context,false,callback,BluetoothDevice.TRANSPORT_LE) }.getOrNull()
-        if (gatt == null) { fail("无法建立相机连接"); return }
+        if (gatt == null) { fail(str(R.string.cam_connect_failed)); return }
         last = SystemClock.elapsedRealtime()
         main.postDelayed(watch,2_000)
     }
@@ -163,7 +165,7 @@ internal class DjiCamera(private val context: Context, private val update: (Came
         override fun run() {
             if (gatt == null) return
             val age = SystemClock.elapsedRealtime()-last
-            if (age > if (verified) 12_000 else 45_000) { fail("相机连接超时"); return }
+            if (age > if (verified) 12_000 else 45_000) { fail(str(R.string.cam_timeout)); return }
             if (verified && age > 5_000 && status.state != 9) emit(9)
             if (wanted != null && SystemClock.elapsedRealtime()-commandTime > 5_000) wanted=null
             main.postDelayed(this,2_000)
@@ -172,12 +174,12 @@ internal class DjiCamera(private val context: Context, private val update: (Came
     private fun post(link: BluetoothGatt, action: () -> Unit) { main.post { if (gatt === link && active) action() } }
     private val callback = object: BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, state: Int) = post(g) {
-            if (status != BluetoothGatt.GATT_SUCCESS || state == BluetoothProfile.STATE_DISCONNECTED) fail("相机连接已断开")
+            if (status != BluetoothGatt.GATT_SUCCESS || state == BluetoothProfile.STATE_DISCONNECTED) fail(str(R.string.cam_disconnected))
             else if (state == BluetoothProfile.STATE_CONNECTED && !g.requestMtu(185)) g.discoverServices()
         }
         override fun onMtuChanged(g: BluetoothGatt, value: Int, status: Int) = post(g) {
             if (status == 0) mtu=value
-            if (!g.discoverServices()) fail("读取相机服务失败")
+            if (!g.discoverServices()) fail(str(R.string.cam_read_services_failed))
         }
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = post(g) {
             val svc=g.getService(service)
@@ -185,20 +187,20 @@ internal class DjiCamera(private val context: Context, private val update: (Came
             val ch=svc?.getCharacteristic(notify)
             val desc=ch?.getDescriptor(uuid("2902"))
             if (status!=0 || control==null || ch==null || desc==null || !g.setCharacteristicNotification(ch,true)) {
-                fail("该设备未提供 Osmo 遥控服务")
+                fail(str(R.string.cam_no_osmo_service))
             } else {
                 desc.value=BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                if (!g.writeDescriptor(desc)) fail("无法订阅相机状态")
+                if (!g.writeDescriptor(desc)) fail(str(R.string.cam_subscribe_failed))
             }
         }
         override fun onDescriptorWrite(g: BluetoothGatt, desc: BluetoothGattDescriptor, status: Int) = post(g) {
-            if (status != 0) { fail("无法订阅相机状态"); return@post }
+            if (status != 0) { fail(str(R.string.cam_subscribe_failed)); return@post }
             val identity=prefs.getString("remote",null)?.let { Base64.decode(it,Base64.NO_WRAP) }
                 ?: ByteArray(16).also { SecureRandom().nextBytes(it); prefs.edit().putString("remote",Base64.encodeToString(it,Base64.NO_WRAP)).apply() }
             val known = selected == prefs.getString("paired",null)
             val code=Random.nextInt(1000,10000)
             pairingCode=if (known) "" else code.toString()
-            detail=if (known) "正在恢复已配对相机" else "请在相机上确认配对码"
+            detail=if (known) str(R.string.cam_restoring) else str(R.string.cam_confirm_code)
             enqueue(0,0x19,2,byteArrayOf(1,0,0,0,16)+identity+byteArrayOf(0,0,0,0,0,if(known) 0 else 1,
                 code.toByte(),(code shr 8).toByte(),0,0,0,0))
         }
@@ -208,13 +210,13 @@ internal class DjiCamera(private val context: Context, private val update: (Came
         }
         override fun onCharacteristicWrite(g: BluetoothGatt,ch: BluetoothGattCharacteristic,status: Int) = post(g) {
             writing=false
-            if(status!=0) fail("无法写入相机指令") else pump()
+            if(status!=0) fail(str(R.string.cam_write_failed)) else pump()
         }
     }
 
     private fun enqueue(set:Int, cmd:Int, kind:Int, data:ByteArray, id:Int = ++sequence): Int {
         val packet = DjiWire(set,cmd,kind,id,data).encode()
-        if (packet.size > mtu-3) { fail("相机蓝牙传输长度不足，请重连"); return -1 }
+        if (packet.size > mtu-3) { fail(str(R.string.cam_mtu_small)); return -1 }
         writes.addLast(packet); pump(); return id and 65535
     }
     private fun pump() {
@@ -224,23 +226,23 @@ internal class DjiCamera(private val context: Context, private val update: (Came
         ch.writeType=if(ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         ch.value=bytes
         writing=true
-        if(gatt?.writeCharacteristic(ch)!=true) fail("相机写入繁忙，请重新连接")
+        if(gatt?.writeCharacteristic(ch)!=true) fail(str(R.string.cam_write_busy))
     }
     private fun receive(p: DjiWire) {
         if (!verified && p.set==0 && p.command==0x19) {
             if (p.kind and 0x20!=0) {
-                if(p.body.size>=5 && p.body[4].toInt()!=0) fail("相机拒绝配对")
+                if(p.body.size>=5 && p.body[4].toInt()!=0) fail(str(R.string.cam_pair_refused))
                 return
             }
             val i=listOf(26,25).firstOrNull { p.body.size>=it+4 && p.body[it].toInt()==2 } ?: return
-            if(DjiWire.word(p.body,i+1)!=0) { fail("相机未确认配对"); return }
-            verified=true; pairingCode=""; detail="等待相机状态"
+            if(DjiWire.word(p.body,i+1)!=0) { fail(str(R.string.cam_pair_unconfirmed)); return }
+            verified=true; pairingCode=""; detail=str(R.string.cam_waiting_status)
             enqueue(0,0x19,0x20,byteArrayOf(1,0,0,0,0,0,0,0,0),p.sequence)
             enqueue(0x1d,5,0,byteArrayOf(3,20,0,0,0,0)); emit(9); return
         }
         if (!verified || p.set!=0x1d) return
         if (p.kind and 0x20!=0 && p.command==3 && p.sequence==commandSequence && p.body.firstOrNull()?.toInt()!=0) {
-            wanted=null; detail="相机拒绝了录像指令"
+            wanted=null; detail=str(R.string.cam_record_refused)
         }
         val d=p.body
         if(p.kind and 0x20!=0 || p.command!=2 || d.size<7) return
@@ -250,12 +252,12 @@ internal class DjiCamera(private val context: Context, private val update: (Came
         val recording = video && d[1].toInt() == 3
         val reason = when {
             recording -> null
-            !video -> "请在相机上切到录像模式"
-            d.getOrNull(30)?.toInt() in listOf(2,3) -> "相机温度过高"
-            d.getOrNull(28)?.toInt() == 3 -> "相机休眠中"
-            d[1].toInt()==2 -> "请退出相机回放"
+            !video -> str(R.string.cam_switch_video)
+            d.getOrNull(30)?.toInt() in listOf(2,3) -> str(R.string.cam_overheated)
+            d.getOrNull(28)?.toInt() == 3 -> str(R.string.cam_sleeping)
+            d[1].toInt()==2 -> str(R.string.cam_exit_playback)
             d[1].toInt() in listOf(0,1,5) -> null
-            else -> "等待相机就绪"
+            else -> str(R.string.cam_waiting_ready)
         }
         val actual = if (recording) 4 else if (reason == null) 3 else 2
         last=SystemClock.elapsedRealtime()

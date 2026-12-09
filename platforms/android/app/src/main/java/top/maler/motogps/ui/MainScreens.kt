@@ -1,5 +1,7 @@
 package top.maler.motogps.ui
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,10 +105,10 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("出发", fontWeight = FontWeight.SemiBold) },
+                title = { Text(str(R.string.go_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = actions.openGateway, modifier = Modifier.testTag("gateway-settings-toolbar")) {
-                        Icon(Icons.Default.Settings, contentDescription = "网关设置")
+                        Icon(Icons.Default.Settings, contentDescription = str(R.string.gateway_settings))
                     }
                 },
                 actions = { RecordingIndicator(model, actions.openCamera); DeviceToolbarButton(model, actions.openDevice) },
@@ -119,8 +121,8 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
             if (!model.isGatewayConfigured) {
-                section("gateway-setup", footer = "填写你部署的网关地址后，就可以搜索地点和规划路线。") {
-                    ActionRow("设置导航网关", Icons.Outlined.Language, onClick = actions.openGateway)
+                section("gateway-setup", footer = str(R.string.gateway_setup_footer)) {
+                    ActionRow(str(R.string.set_up_gateway), Icons.Outlined.Language, onClick = actions.openGateway)
                 }
             }
             item(key = "search") {
@@ -141,7 +143,7 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
             if (model.destinationQuery.isNotEmpty()) {
                 section(
                     "results",
-                    header = "搜索结果",
+                    header = str(R.string.search_results),
                     footer = model.searchScopeText,
                 ) {
                     when {
@@ -151,7 +153,7 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("正在搜索…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(str(R.string.searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                         model.placeResults.isNotEmpty() -> model.placeResults.forEachIndexed { index, place ->
@@ -164,11 +166,11 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
 
                         else -> EmptyState(
                             Icons.Default.Search,
-                            if (model.placeSearchFailure == null) "输入地点名称" else "暂无结果",
-                            model.placeSearchFailure ?: "至少输入两个字，例如“奥体中心”。",
+                            if (model.placeSearchFailure == null) str(R.string.enter_place_name) else str(R.string.no_results),
+                            model.placeSearchFailure ?: str(R.string.search_hint_min_chars),
                         ) {
                             if (model.placeSearchFailure != null) {
-                                TextButton(onClick = model::submitDestinationSearch) { Text("重新搜索") }
+                                TextButton(onClick = model::submitDestinationSearch) { Text(str(R.string.search_again)) }
                             }
                         }
                     }
@@ -176,20 +178,20 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                 if (model.searchLocationStatus == SearchLocationStatus.PERMISSION_DENIED) {
                     item(key = "location-permission") {
                         TextButton(onClick = actions.requestLocation, modifier = Modifier.padding(horizontal = 20.dp)) {
-                            Text("开启定位，按当前位置排序")
+                            Text(str(R.string.enable_location_sort))
                         }
                     }
                 }
             } else {
                 if (model.recentPlaces.isEmpty()) {
                     item(key = "empty") {
-                        EmptyState(Icons.Outlined.Map, "选择目的地", "搜索地点或地址，选好路线就出发。")
+                        EmptyState(Icons.Outlined.Map, str(R.string.choose_destination), str(R.string.choose_destination_hint))
                     }
                 } else {
                     section(
                         "recent",
-                        header = "最近搜索",
-                        headerAction = { TextButton(onClick = model::clearRecentPlaces) { Text("清空") } },
+                        header = str(R.string.recent_searches),
+                        headerAction = { TextButton(onClick = model::clearRecentPlaces) { Text(str(R.string.clear)) } },
                     ) {
                         model.recentPlaces.forEachIndexed { index, place ->
                             if (index > 0) SectionDivider()
@@ -200,27 +202,27 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                         }
                     }
                 }
-                section("tools", footer = "连接圆屏后，导航指引会自动同步。") {
+                section("tools", footer = str(R.string.tools_footer)) {
                     DeviceSummaryRow(model, actions.openDevice)
                     SectionDivider()
                     ActionRow(
-                        "地图与离线下载",
+                        str(R.string.maps_offline),
                         Icons.Outlined.Map,
-                        subtitle = "自动加载周边，也能提前保存城市和沿途地图",
+                        subtitle = str(R.string.maps_offline_subtitle),
                         onClick = actions.openMaps,
                     )
                     SectionDivider()
                     ActionRow(
-                        "连接运动相机",
+                        str(R.string.connect_action_camera),
                         Icons.Outlined.Videocam,
                         subtitle = model.cameras.status.name.ifBlank { "DJI Osmo · Insta360" },
                         onClick = actions.openCamera,
                     )
                 }
                 section("settings") {
-                    ActionRow("网关设置", Icons.Outlined.Language, onClick = actions.openGateway)
+                    ActionRow(str(R.string.gateway_settings), Icons.Outlined.Language, onClick = actions.openGateway)
                     SectionDivider()
-                    ActionRow("隐私与数据", Icons.Outlined.PrivacyTip, onClick = actions.openDataUse)
+                    ActionRow(str(R.string.privacy_data), Icons.Outlined.PrivacyTip, onClick = actions.openDataUse)
                 }
             }
         }
@@ -238,11 +240,11 @@ private fun SearchField(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text("搜索地点或地址") },
+        placeholder = { Text(str(R.string.search_place_or_address)) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = onClear) { Icon(Icons.Default.Close, contentDescription = "清空搜索") }
+                IconButton(onClick = onClear) { Icon(Icons.Default.Close, contentDescription = str(R.string.clear_search)) }
             }
         },
         singleLine = true,
@@ -276,8 +278,8 @@ private fun PlaceRow(place: PlaceSearchResult, recent: Boolean, modifier: Modifi
 fun placeSubtitle(place: PlaceSearchResult): String {
     val area = place.displayArea.ifEmpty { listOf(place.city, place.district).filter { it.isNotEmpty() }.joinToString(" · ") }
     val parts = listOf(area, place.address).filter { it.isNotEmpty() }.toMutableList()
-    place.distanceM?.takeIf { it >= 0 }?.let { parts += "距你 ${formatDistance(it)}" }
-    return if (parts.isEmpty()) "查看路线" else parts.joinToString(" · ")
+    place.distanceM?.takeIf { it >= 0 }?.let { parts += str(R.string.distance_from_you, formatDistance(it)) }
+    return if (parts.isEmpty()) str(R.string.view_route) else parts.joinToString(" · ")
 }
 
 // ------------------------------------------------------------- route preview
@@ -290,14 +292,14 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("路线") },
+                title = { Text(str(R.string.route)) },
                 navigationIcon = {
                     IconButton(onClick = model::clearDestination) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = str(R.string.back))
                     }
                 },
                 actions = {
-                    TextButton(onClick = onChangeDestination, modifier = Modifier.testTag("destination-change-button")) { Text("更换") }
+                    TextButton(onClick = onChangeDestination, modifier = Modifier.testTag("destination-change-button")) { Text(str(R.string.change)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -305,7 +307,7 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
         bottomBar = { NavigationActionBar(model) },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-            section("destination", header = "从我的位置出发") {
+            section("destination", header = str(R.string.from_my_location)) {
                 ActionRow(place.name, Icons.Default.LocationOn, iconTint = MotoColors.Red, subtitle = placeSubtitle(place), showChevron = false)
             }
             when {
@@ -317,8 +319,8 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                     ) {
                         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
                         Column {
-                            Text("正在规划路线")
-                            Text("获取当前位置与路况…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(str(R.string.planning_route))
+                            Text(str(R.string.getting_location_traffic), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -330,11 +332,11 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                             selectedId = model.selectedRoutePreviewId,
                             origin = model.routePreviewOrigin,
                             destination = place.location,
-                            description = "前往${place.name}的路线全览",
+                            description = str(R.string.route_overview_to, place.name),
                             modifier = Modifier.fillMaxWidth().height(260.dp).testTag("route-preview-map"),
                         )
                     }
-                    section("options", header = "选择路线", footer = "高德驾车路线 · 预计时间会随路况变化") {
+                    section("options", header = str(R.string.choose_route), footer = str(R.string.choose_route_footer)) {
                         model.routePreviewCandidates.forEachIndexed { index, candidate ->
                             if (index > 0) SectionDivider()
                             RouteOptionRow(candidate, selected = candidate.id == model.selectedRoutePreviewId) {
@@ -343,17 +345,17 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         }
                     }
                     section("downloads") {
-                        ActionRow("地图与离线下载", Icons.Outlined.Map, subtitle = "可保存这条路线沿途的地图", onClick = actions.openMaps)
+                        ActionRow(str(R.string.maps_offline), Icons.Outlined.Map, subtitle = str(R.string.save_route_maps), onClick = actions.openMaps)
                     }
                 }
 
                 model.routePreviewFailure != null -> section("failure") {
-                    EmptyState(Icons.Default.Warning, "无法规划路线", model.routePreviewFailure.orEmpty()) {
+                    EmptyState(Icons.Default.Warning, str(R.string.cant_plan_route), model.routePreviewFailure.orEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (model.searchLocationStatus == SearchLocationStatus.PERMISSION_DENIED) {
-                                TextButton(onClick = actions.requestLocation) { Text("开启定位") }
+                                TextButton(onClick = actions.requestLocation) { Text(str(R.string.enable_location)) }
                             } else {
-                                TextButton(onClick = model::planRoutePreview) { Text("重新规划") }
+                                TextButton(onClick = model::planRoutePreview) { Text(str(R.string.replan)) }
                             }
                         }
                     }
@@ -399,7 +401,7 @@ private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, 
         }
         Icon(
             if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-            contentDescription = if (selected) "已选择" else null,
+            contentDescription = if (selected) str(R.string.selected) else null,
             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
             modifier = Modifier.size(28.dp),
         )
@@ -445,7 +447,7 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (model.isDemoActive) "演示导航" else "导航中") },
+                title = { Text(if (model.isDemoActive) str(R.string.demo_navigation) else str(R.string.navigating)) },
                 actions = { RecordingIndicator(model,actions.openCamera); DeviceToolbarButton(model, actions.openDevice) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -458,47 +460,47 @@ fun ActiveNavigationScreen(model: AppModel, actions: ScreenActions) {
                 ActionRow(
                     title = model.activeDestinationName,
                     icon = Icons.Default.Flag,
-                    subtitle = if (model.isDemoActive) "演示目的地" else "目的地",
+                    subtitle = if (model.isDemoActive) str(R.string.demo_destination) else str(R.string.destination),
                     showChevron = false,
                 )
                 SectionDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    RideMetric("剩余时间", if (hasEstimate) model.remainingDurationText else "—", Modifier.weight(1f))
-                    RideMetric("剩余路程", if (hasEstimate) model.remainingDistanceText else "—", Modifier.weight(1f))
+                    RideMetric(str(R.string.time_left), if (hasEstimate) model.remainingDurationText else "—", Modifier.weight(1f))
+                    RideMetric(str(R.string.distance_left), if (hasEstimate) model.remainingDistanceText else "—", Modifier.weight(1f))
                 }
             }
-            section("status", header = "导航状态") {
+            section("status", header = str(R.string.nav_status)) {
                 DeviceSummaryRow(model, actions.openDevice)
                 SectionDivider()
                 StatusRow(
-                    "手机定位",
+                    str(R.string.phone_location),
                     Icons.Default.MyLocation,
                     when {
-                        model.isDemoActive -> "演示位置"
-                        nav.hasUsableFix -> "已获取"
-                        else -> "获取中"
+                        model.isDemoActive -> str(R.string.demo_location)
+                        nav.hasUsableFix -> str(R.string.acquired)
+                        else -> str(R.string.acquiring)
                     },
                     if (nav.hasUsableFix) MotoColors.Green else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SectionDivider()
                 StatusRow(
-                    "路况",
+                    str(R.string.traffic),
                     Icons.Default.DirectionsCar,
                     when {
-                        model.isDemoActive -> "演示中"
-                        nav.trafficRequestInFlight -> "更新中"
-                        nav.networkName == "online" -> "在线"
-                        else -> "离线"
+                        model.isDemoActive -> str(R.string.demo_running_short)
+                        nav.trafficRequestInFlight -> str(R.string.updating)
+                        nav.networkName == "online" -> str(R.string.online)
+                        else -> str(R.string.offline)
                     },
                 )
                 SectionDivider()
-                StatusRow("周边地图", Icons.Outlined.Map, model.surroundingMap.statusText)
+                StatusRow(str(R.string.surrounding_map), Icons.Outlined.Map, model.surroundingMap.statusText)
                 SectionDivider()
-                ActionRow("管理离线地图", Icons.Outlined.TravelExplore, onClick = actions.openMaps)
+                ActionRow(str(R.string.manage_offline_maps), Icons.Outlined.TravelExplore, onClick = actions.openMaps)
             }
             if (model.isDemoActive) {
-                section("demo", footer = "道路数据 © OpenStreetMap contributors") {
-                    ActionRow("演示中的位置与行驶过程为模拟数据。", Icons.Default.Info, showChevron = false)
+                section("demo", footer = str(R.string.demo_road_data_footer)) {
+                    ActionRow(str(R.string.demo_simulated), Icons.Default.Info, showChevron = false)
                 }
             }
         }
@@ -510,18 +512,18 @@ private fun RideHero(model: AppModel) {
     val nav = model.navigation
     val failure = model.navigationFailure
     val title = when {
-        failure != null -> "导航需要处理"
-        nav.stateName == "acquiring" -> "正在获取位置"
-        nav.stateName == "planning" -> "正在规划路线"
-        nav.stateName == "rerouting" -> "正在重新规划"
-        nav.stateName == "arrived" -> "已到达目的地"
-        nav.stateName == "navigating" -> if (model.isDemoActive) "正在演示" else "正在导航"
-        else -> "准备出发"
+        failure != null -> str(R.string.nav_needs_attention)
+        nav.stateName == "acquiring" -> str(R.string.getting_location)
+        nav.stateName == "planning" -> str(R.string.planning_route)
+        nav.stateName == "rerouting" -> str(R.string.rerouting)
+        nav.stateName == "arrived" -> str(R.string.arrived)
+        nav.stateName == "navigating" -> if (model.isDemoActive) str(R.string.demo_in_progress) else str(R.string.navigating_now)
+        else -> str(R.string.ready_to_go)
     }
     val detail = when {
         failure != null -> failure
-        nav.stateName == "navigating" && model.isDemoActive -> "预览行驶过程与圆屏上的导航指引。"
-        nav.stateName == "navigating" -> if (model.deviceReady) "圆屏已连接，手机可锁屏收好。" else "圆屏连接后，导航指引会自动同步。"
+        nav.stateName == "navigating" && model.isDemoActive -> str(R.string.demo_preview_hint)
+        nav.stateName == "navigating" -> if (model.deviceReady) str(R.string.nav_display_connected_hint) else str(R.string.nav_display_waiting_hint)
         else -> model.phaseDetail
     }
     Column(
@@ -596,7 +598,7 @@ fun FailureMessage(message: String) {
 fun DeviceToolbarButton(model: AppModel, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag("device-details-button")) {
         Box {
-            Icon(Icons.AutoMirrored.Outlined.BluetoothSearching, contentDescription = "我的圆屏，${deviceStatusText(model.device)}")
+            Icon(Icons.AutoMirrored.Outlined.BluetoothSearching, contentDescription = str(R.string.my_display_status, deviceStatusText(model.device)))
             if (model.deviceReady) {
                 Box(Modifier.size(8.dp).background(MotoColors.Green, CircleShape).align(Alignment.TopEnd))
             }
@@ -607,7 +609,7 @@ fun DeviceToolbarButton(model: AppModel, onClick: () -> Unit) {
 @Composable
 fun DeviceSummaryRow(model: AppModel, onClick: () -> Unit) {
     ActionRow(
-        title = "我的圆屏",
+        title = str(R.string.my_display),
         icon = Icons.AutoMirrored.Outlined.BluetoothSearching,
         subtitle = deviceStatusText(model.device),
         trailing = {
@@ -620,11 +622,11 @@ fun DeviceSummaryRow(model: AppModel, onClick: () -> Unit) {
 }
 
 fun deviceStatusText(device: BleDeviceSnapshot): String = when (val connection = device.connection) {
-    is BleDeviceSnapshot.Connection.Connected -> if (device.isReady) "已连接" else "正在准备"
-    BleDeviceSnapshot.Connection.Scanning -> "正在寻找圆屏"
-    is BleDeviceSnapshot.Connection.Connecting -> connection.detail ?: "正在连接"
-    is BleDeviceSnapshot.Connection.Failed -> "连接未成功"
-    BleDeviceSnapshot.Connection.BluetoothUnavailable -> "蓝牙不可用"
-    BleDeviceSnapshot.Connection.PermissionRequired -> "需要蓝牙权限"
-    BleDeviceSnapshot.Connection.Idle -> "未连接"
+    is BleDeviceSnapshot.Connection.Connected -> if (device.isReady) str(R.string.connected) else str(R.string.preparing)
+    BleDeviceSnapshot.Connection.Scanning -> str(R.string.finding_display)
+    is BleDeviceSnapshot.Connection.Connecting -> connection.detail ?: str(R.string.cam_connecting)
+    is BleDeviceSnapshot.Connection.Failed -> str(R.string.connection_failed)
+    BleDeviceSnapshot.Connection.BluetoothUnavailable -> str(R.string.bt_unavailable)
+    BleDeviceSnapshot.Connection.PermissionRequired -> str(R.string.bt_permission_needed)
+    BleDeviceSnapshot.Connection.Idle -> str(R.string.not_connected)
 }

@@ -1,5 +1,7 @@
 package top.maler.motogps.ble
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -216,7 +218,7 @@ class Esp32BleCentral(
         // pause and retry with the reconnect backoff instead.
         startStageTimeout(SCAN_WINDOW_MS) {
             stopScan()
-            snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Failed("没有找到圆屏"))
+            snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Failed(str(R.string.ble_display_not_found)))
             scheduleReconnect()
         }
     }
@@ -243,7 +245,7 @@ class Esp32BleCentral(
             handler.post {
                 scanning = false
                 if (!shouldMaintainConnection) return@post
-                snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Failed("蓝牙扫描失败（$errorCode）"))
+                snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Failed(str(R.string.ble_scan_failed, errorCode)))
                 scheduleReconnect()
             }
         }
@@ -264,7 +266,7 @@ class Esp32BleCentral(
             // A stale remembered address can stay pending forever and block
             // discovery of a replacement screen; forget it and scan.
             if (connectingFromKnownAddress) forgetKnownDevice()
-            recoverFromTransportError("连接设备超时，正在重新扫描")
+            recoverFromTransportError(str(R.string.ble_connect_timeout))
         }
     }
 
@@ -290,7 +292,7 @@ class Esp32BleCentral(
             handler.post {
                 if (source !== gatt || phase != Phase.DISCOVERING) return@post
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    recoverFromTransportError("读取圆屏服务失败（$status）")
+                    recoverFromTransportError(str(R.string.ble_read_services_failed_code, status))
                     return@post
                 }
                 configureCharacteristics(source)
@@ -309,10 +311,10 @@ class Esp32BleCentral(
                             phase = Phase.BONDING
                             ensureBonded()
                         } else {
-                            recoverFromTransportError("圆屏要求加密连接，配对没有完成")
+                            recoverFromTransportError(str(R.string.ble_encryption_required))
                         }
                     }
-                    else -> recoverFromTransportError("设备通知订阅没有生效（$status）")
+                    else -> recoverFromTransportError(str(R.string.ble_subscribe_failed_code, status))
                 }
             }
         }
@@ -360,7 +362,7 @@ class Esp32BleCentral(
             // v1 handshake have all completed.
             snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Connecting(deviceName()), negotiatedProtocol = "--")
             phase = Phase.NEGOTIATING_MTU
-            startStageTimeout(SETUP_TIMEOUT_MS) { recoverFromTransportError("恢复圆屏服务超时，正在重新连接") }
+            startStageTimeout(SETUP_TIMEOUT_MS) { recoverFromTransportError(str(R.string.ble_restore_timeout)) }
             if (!source.requestMtu(REQUESTED_MTU)) {
                 localMaximumFrameSize = DEFAULT_FRAME_SIZE
                 ensureBonded()
@@ -378,7 +380,7 @@ class Esp32BleCentral(
         }
         snapshot = BleDeviceSnapshot(
             BleDeviceSnapshot.Connection.Failed(
-                if (status == BluetoothGatt.GATT_SUCCESS) "设备连接已断开，等待重连" else "连接未成功（$status），正在重试",
+                if (status == BluetoothGatt.GATT_SUCCESS) str(R.string.ble_disconnected_waiting) else str(R.string.ble_connect_failed_retry, status),
             ),
         )
         scheduleReconnect()
@@ -404,9 +406,9 @@ class Esp32BleCentral(
 
     private fun waitForBond() {
         phase = Phase.BONDING
-        snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Connecting(deviceName(), "请在手机弹出的配对请求中点“配对”"))
+        snapshot = snapshot.copy(connection = BleDeviceSnapshot.Connection.Connecting(deviceName(), str(R.string.ble_tap_pair)))
         startStageTimeout(BOND_TIMEOUT_MS) {
-            recoverFromTransportError("配对没有完成。请在系统蓝牙设置中删除 Glimpse 后重试")
+            recoverFromTransportError(str(R.string.ble_pair_incomplete))
         }
     }
 
@@ -419,7 +421,7 @@ class Esp32BleCentral(
                 if (tx == null) discoverServices() else subscribe()
             }
             BluetoothDevice.BOND_NONE -> if (previous == BluetoothDevice.BOND_BONDING) {
-                recoverFromTransportError("配对失败。请在系统蓝牙设置中删除 Glimpse，再重新连接")
+                recoverFromTransportError(str(R.string.ble_pair_failed))
             }
         }
     }
@@ -427,14 +429,14 @@ class Esp32BleCentral(
     private fun discoverServices() {
         val current = gatt ?: return
         phase = Phase.DISCOVERING
-        startStageTimeout(SETUP_TIMEOUT_MS) { recoverFromTransportError("恢复圆屏服务超时，正在重新连接") }
-        if (!current.discoverServices()) recoverFromTransportError("无法读取圆屏服务")
+        startStageTimeout(SETUP_TIMEOUT_MS) { recoverFromTransportError(str(R.string.ble_restore_timeout)) }
+        if (!current.discoverServices()) recoverFromTransportError(str(R.string.ble_read_services_failed))
     }
 
     private fun configureCharacteristics(source: BluetoothGatt) {
         val service = source.getService(serviceUuid)
         if (service == null) {
-            recoverFromTransportError("设备缺少 Glimpse 导航服务")
+            recoverFromTransportError(str(R.string.ble_missing_service))
             return
         }
         val rxCharacteristic = service.getCharacteristic(phoneToDeviceUuid)
@@ -444,7 +446,7 @@ class Esp32BleCentral(
         val write = rxProperties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
         val notify = (txCharacteristic?.properties ?: 0) and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0
         if (rxCharacteristic == null || txCharacteristic == null || !(write || writeWithoutResponse) || !notify) {
-            recoverFromTransportError("设备 BLE 特征或权限与 v1 不匹配")
+            recoverFromTransportError(str(R.string.ble_characteristics_mismatch))
             return
         }
         rx = rxCharacteristic
@@ -461,12 +463,12 @@ class Esp32BleCentral(
         val characteristic = tx ?: return
         val descriptor = characteristic.getDescriptor(CCCD_UUID)
         if (descriptor == null || !current.setCharacteristicNotification(characteristic, true)) {
-            recoverFromTransportError("设备通知订阅没有生效")
+            recoverFromTransportError(str(R.string.ble_subscribe_failed))
             return
         }
         phase = Phase.SUBSCRIBING
         subscribeAttempts += 1
-        startStageTimeout(SETUP_TIMEOUT_MS) { recoverFromTransportError("设备通知订阅没有生效") }
+        startStageTimeout(SETUP_TIMEOUT_MS) { recoverFromTransportError(str(R.string.ble_subscribe_failed)) }
         val accepted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             current.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
         } else {
@@ -475,7 +477,7 @@ class Esp32BleCentral(
             @Suppress("DEPRECATION")
             current.writeDescriptor(descriptor)
         }
-        if (!accepted) recoverFromTransportError("设备通知订阅没有生效")
+        if (!accepted) recoverFromTransportError(str(R.string.ble_subscribe_failed))
     }
 
     private fun finishProtocolSetup() {

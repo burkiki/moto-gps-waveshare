@@ -1,5 +1,7 @@
 package top.maler.motogps.core
 
+import top.maler.motogps.R
+
 /**
  * Re-encodes the shared golden NavigationSnapshot and compares it with
  * shared/protocol/fixtures/ble-navigation-v1.golden.txt (bundled as an asset).
@@ -43,10 +45,10 @@ object BleGoldenCheck {
     /** Throws [BleProtocolException] when the shared encoder output drifts from the fixture. */
     fun verify(codec: BleProtocolCodec, fixture: String) {
         val expected = vectors(fixture)["navigation.payload"]
-            ?: throw BleProtocolException("BLE v1 黄金帧缺少 navigation.payload")
+            ?: throw BleProtocolException(str(R.string.golden_missing_payload))
         val actual = codec.encodeNavigationPayload(goldenNavigationInput()).toHex()
         if (actual != expected) {
-            throw BleProtocolException("BLE v1 编码不一致：expected $expected, actual $actual")
+            throw BleProtocolException(str(R.string.golden_mismatch, expected, actual))
         }
     }
 }

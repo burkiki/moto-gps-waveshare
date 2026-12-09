@@ -1,5 +1,7 @@
 package top.maler.motogps.gateway
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -32,12 +34,12 @@ import top.maler.motogps.model.RouteRequest
 import top.maler.motogps.model.WGS84Point
 
 sealed class GatewayException(message: String) : IOException(message) {
-    class InvalidEndpoint : GatewayException("路线网关地址无效")
+    class InvalidEndpoint : GatewayException(str(R.string.gw_invalid_endpoint))
     class Rejected(val code: String, val serverMessage: String) : GatewayException("$serverMessage（$code）")
-    class InvalidResponse : GatewayException("路线网关返回了无法识别的数据")
+    class InvalidResponse : GatewayException(str(R.string.gw_invalid_response))
     class HttpStatus(val status: Int) :
-        GatewayException(if (status == 429) "地图服务繁忙，请稍后继续" else "地图服务暂时不可用")
-    class ResponseTooLarge : GatewayException("地图分块超过大小限制")
+        GatewayException(if (status == 429) str(R.string.gw_busy) else str(R.string.gw_unavailable))
+    class ResponseTooLarge : GatewayException(str(R.string.map_tile_too_large))
 }
 
 @Serializable

@@ -1,5 +1,8 @@
 package top.maler.motogps.ble
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
+
 /** Device command dispositions, encoded as the v1 Ack status byte. */
 enum class BleCommandDisposition(val wireValue: Int) {
     ACCEPTED(0),
@@ -51,7 +54,7 @@ class BleHandshakeGate(localMaximumFrameSize: Int) {
     val deviceLivenessTimeoutMs: Long get() = maxOf(5_000L, negotiatedHeartbeatIntervalMs * 3L)
 
     fun begin(sessionId: Long) {
-        if (sessionId == 0L) throw BleHandshakeException("BLE 握手会话编号无效")
+        if (sessionId == 0L) throw BleHandshakeException(str(R.string.ble_session_invalid))
         this.sessionId = sessionId
         negotiatedMaximumFrameSize = 0
         negotiatedHeartbeatIntervalMs = 0
@@ -81,36 +84,36 @@ class BleHandshakeGate(localMaximumFrameSize: Int) {
                     status.heartbeatIntervalMs != first.heartbeatIntervalMs ||
                     negotiated != negotiatedMaximumFrameSize
                 ) {
-                    throw BleHandshakeException("设备两次 Ready 的协商参数不一致")
+                    throw BleHandshakeException(str(R.string.ble_ready_mismatch))
                 }
                 stage = BleHandshakeStage.READY
                 BleHandshakeTransition.ProtocolReady(negotiated)
             }
 
-            BleHandshakeStage.IDLE, BleHandshakeStage.READY -> throw BleHandshakeException("BLE 握手消息顺序无效")
+            BleHandshakeStage.IDLE, BleHandshakeStage.READY -> throw BleHandshakeException(str(R.string.ble_order_invalid))
         }
     }
 
     /** Session-bearing messages are valid only after the Ready exchange. */
     fun validateProtocolSession(candidateSessionId: Long) {
-        if (stage != BleHandshakeStage.READY) throw BleHandshakeException("BLE 握手消息顺序无效")
-        if (candidateSessionId == 0L || candidateSessionId != sessionId) throw BleHandshakeException("BLE 握手会话编号无效")
+        if (stage != BleHandshakeStage.READY) throw BleHandshakeException(str(R.string.ble_order_invalid))
+        if (candidateSessionId == 0L || candidateSessionId != sessionId) throw BleHandshakeException(str(R.string.ble_session_invalid))
     }
 
     private fun validate(status: BleDeviceHandshakeStatus) {
-        if (status.role != 2) throw BleHandshakeException("BLE 握手端角色无效（${status.role}）")
-        if (status.state != 1) throw BleHandshakeException("设备没有进入 Ready 状态（${status.state}）")
+        if (status.role != 2) throw BleHandshakeException(str(R.string.ble_role_invalid, status.role))
+        if (status.state != 1) throw BleHandshakeException(str(R.string.ble_not_ready, status.state))
         if (status.minimumVersion > PROTOCOL_VERSION || status.maximumVersion < PROTOCOL_VERSION) {
-            throw BleHandshakeException("设备协议版本不兼容（${status.minimumVersion}-${status.maximumVersion}）")
+            throw BleHandshakeException(str(R.string.ble_version_incompatible, status.minimumVersion, status.maximumVersion))
         }
-        if (status.sessionId != sessionId) throw BleHandshakeException("BLE 握手会话编号无效")
+        if (status.sessionId != sessionId) throw BleHandshakeException(str(R.string.ble_session_invalid))
         val missing = REQUIRED_DEVICE_CAPABILITIES and status.capabilities.inv()
-        if (missing != 0L) throw BleHandshakeException("设备缺少必要能力（0x%08X）".format(missing))
+        if (missing != 0L) throw BleHandshakeException(str(R.string.ble_missing_capability, "0x%08X".format(missing)))
         if (status.maximumFrameSize !in MINIMUM_FRAME_SIZE..MAXIMUM_FRAME_SIZE) {
-            throw BleHandshakeException("设备报告的 BLE 帧大小无效（${status.maximumFrameSize}）")
+            throw BleHandshakeException(str(R.string.ble_frame_invalid, status.maximumFrameSize))
         }
         if (status.heartbeatIntervalMs < 250) {
-            throw BleHandshakeException("设备报告的心跳间隔无效（${status.heartbeatIntervalMs} ms）")
+            throw BleHandshakeException(str(R.string.ble_heartbeat_invalid, status.heartbeatIntervalMs))
         }
     }
 

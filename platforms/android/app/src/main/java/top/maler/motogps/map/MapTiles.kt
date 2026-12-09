@@ -1,5 +1,7 @@
 package top.maler.motogps.map
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asinh
@@ -42,11 +44,11 @@ data class MapTileDocument(
 
         /** Same bounds as MapTileDocument.decode on iOS; rejects anything outside them. */
         fun decode(data: ByteArray, expectedTile: MapTileId): MapTileDocument {
-            if (data.size > MAXIMUM_BYTES) throw MapException("地图分块超过大小限制")
+            if (data.size > MAXIMUM_BYTES) throw MapException(str(R.string.map_tile_too_large))
             val value = try {
                 json.decodeFromString(serializer(), data.decodeToString())
             } catch (_: Exception) {
-                throw MapException("地图数据格式无效")
+                throw MapException(str(R.string.map_data_invalid))
             }
             val source = value.source
             val valid = expectedTile.isValid && value.tile == expectedTile &&
@@ -55,7 +57,7 @@ data class MapTileDocument(
                 source.provider.length <= 1_024 && source.licence.length <= 1_024 &&
                 source.attributionUrl.length <= 2_048 && source.retrievedAt.length <= 128 &&
                 (source.bboxWgs84?.let { it.size == 4 && it.all(Double::isFinite) } ?: true)
-            if (!valid) throw MapException("地图数据格式无效")
+            if (!valid) throw MapException(str(R.string.map_data_invalid))
             var pointCount = 0
             fun validPoints(points: List<OfflineMapPointE6>, minimum: Int): Boolean {
                 pointCount += points.size
@@ -68,7 +70,7 @@ data class MapTileDocument(
                     it.buildingClass in buildingClasses && (it.name?.length ?: 0) <= 1_024 &&
                         validPoints(it.points, 3) && it.points.first() != it.points.last()
                 }
-            if (!shapesValid) throw MapException("地图数据格式无效")
+            if (!shapesValid) throw MapException(str(R.string.map_data_invalid))
             return value
         }
     }
@@ -88,7 +90,7 @@ object MapTilePlanner {
         if (!latitudeDeg.isFinite() || !longitudeDeg.isFinite() || abs(latitudeDeg) > MAXIMUM_LATITUDE ||
             abs(longitudeDeg) > 180 || !radiusM.isFinite() || radiusM !in 0.0..10_000.0
         ) {
-            throw MapException("地图范围无效，请重新选择城市或路线。")
+            throw MapException(str(R.string.map_bounds_invalid))
         }
         val point = ChinaCoordinateTransform.gcj02ToWgs84(GCJ02Point(longitudeDeg = longitudeDeg, latitudeDeg = latitudeDeg))
         return aroundWgs84(point, radiusM)
@@ -100,14 +102,14 @@ object MapTilePlanner {
             abs(bounds[1]) > MAXIMUM_LATITUDE || abs(bounds[3]) > MAXIMUM_LATITUDE ||
             bounds[0] >= bounds[2] || bounds[1] >= bounds[3]
         ) {
-            throw MapException("地图范围无效，请重新选择城市或路线。")
+            throw MapException(str(R.string.map_bounds_invalid))
         }
         val topLeft = tile(bounds[0], bounds[3])
         val bottomRight = tile(bounds[2], bounds[1])
         val columns = bottomRight.first - topLeft.first + 1
         val rows = bottomRight.second - topLeft.second + 1
         if (columns <= 0 || rows <= 0 || columns.toLong() * rows > MAXIMUM_TILES) {
-            throw MapException("这个范围太大，请选择市内的区县，或分段下载路线。")
+            throw MapException(str(R.string.map_range_too_large))
         }
         return (topLeft.second..bottomRight.second).flatMap { y ->
             (topLeft.first..bottomRight.first).map { x -> MapTileId(ZOOM, x, y) }
@@ -120,13 +122,13 @@ object MapTilePlanner {
      * along the route without downloading its bounding box.
      */
     fun corridorGcj02(polyline: List<GCJ02Point>): List<MapTileId> {
-        if (polyline.size < 2) throw MapException("请先规划一条路线。")
+        if (polyline.size < 2) throw MapException(str(R.string.map_plan_route_first))
         if (polyline.size > 100_000 || !polyline.all {
                 it.latitudeDeg.isFinite() && it.longitudeDeg.isFinite() &&
                     abs(it.latitudeDeg) <= MAXIMUM_LATITUDE && abs(it.longitudeDeg) <= 180
             }
         ) {
-            throw MapException("地图范围无效，请重新选择城市或路线。")
+            throw MapException(str(R.string.map_bounds_invalid))
         }
         val points = polyline.map(ChinaCoordinateTransform::gcj02ToWgs84)
         val result = HashSet<MapTileId>()
@@ -140,11 +142,11 @@ object MapTilePlanner {
                 (b.longitudeDeg - a.longitudeDeg) * 111_195 * cos(latitude),
             )
             if (!distance.isFinite() || abs(b.longitudeDeg - a.longitudeDeg) > 180) {
-                throw MapException("地图范围无效，请重新选择城市或路线。")
+                throw MapException(str(R.string.map_bounds_invalid))
             }
             val steps = max(1, ceil(distance / 400).toInt())
             sampleCount += steps
-            if (sampleCount > 100_000) throw MapException("这个范围太大，请选择市内的区县，或分段下载路线。")
+            if (sampleCount > 100_000) throw MapException(str(R.string.map_range_too_large))
             for (step in 0..steps) {
                 val fraction = step.toDouble() / steps
                 val point = WGS84Point(
@@ -152,7 +154,7 @@ object MapTilePlanner {
                     latitudeDeg = a.latitudeDeg + (b.latitudeDeg - a.latitudeDeg) * fraction,
                 )
                 result += aroundWgs84(point, 1_200.0)
-                if (result.size > MAXIMUM_TILES) throw MapException("这个范围太大，请选择市内的区县，或分段下载路线。")
+                if (result.size > MAXIMUM_TILES) throw MapException(str(R.string.map_range_too_large))
             }
         }
         return result.sortedWith(compareBy<MapTileId>({ it.y }, { it.x }))

@@ -1,10 +1,14 @@
 package top.maler.motogps.camera
 
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import top.maler.motogps.TestStrings
 import top.maler.motogps.app.RoundDisplayPage
 
 class DjiWireTest {
+    @Before fun strings() = TestStrings.install()
+
     @Test fun publishedPacketSurvivesFragmentationAndBadChecksum() {
         val wire = "aa1b000100000000050057ee1d04000033ff0a01473936f4fae1d0"
             .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -22,7 +26,7 @@ class DjiWireTest {
         val camera = CameraStatus(brand=1, state=3, preRecording=true, token=42)
         val legacy = 1L shl 10
         val current = legacy or (1L shl 13)
-        assertEquals("预录中",camera.description)
+        assertEquals("Pre-recording",camera.description)
         assertFalse(camera.recording)
         assertEquals(3,camera.wireState(legacy))
         assertEquals(12,camera.wireState(current))

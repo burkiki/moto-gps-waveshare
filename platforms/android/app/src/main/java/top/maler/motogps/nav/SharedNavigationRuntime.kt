@@ -1,5 +1,7 @@
 package top.maler.motogps.nav
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +64,7 @@ class SharedNavigationRuntime(
                 onFailure = { message -> onFailure?.invoke(message) },
             )
         } catch (error: Exception) {
-            onFailure?.invoke(error.message ?: "无法启动定位")
+            onFailure?.invoke(error.message ?: str(R.string.loc_start_failed))
             this.destinationPoiId = null
             publish(bridge.cancelNavigation())
             return false
@@ -198,7 +200,7 @@ class SharedNavigationRuntime(
             } catch (error: Exception) {
                 if (closed) return@launch
                 publish(bridge.rejectRoute(request.requestId, retryable = true, receivedAtMs = clock()))
-                onFailure?.invoke(error.message ?: "路线规划失败")
+                onFailure?.invoke(error.message ?: str(R.string.route_failed))
             } finally {
                 // A cancelled job from an earlier session must not unregister
                 // a newer request that reuses its request ID.

@@ -23,6 +23,7 @@ import top.maler.motogps.ble.BleCommandDisposition
 import top.maler.motogps.ble.BleFrameSink
 import top.maler.motogps.ble.BleProtocolEngine
 import top.maler.motogps.core.BleGoldenCheck
+import top.maler.motogps.core.str
 import top.maler.motogps.core.BleMapPoint
 import top.maler.motogps.core.BleMapSceneInput
 import top.maler.motogps.core.BleMapShape
@@ -203,7 +204,7 @@ class BleProtocolEngineSimulationTest {
             screen.answerHeartbeats = false
             waitFor(9_000) { failure != null }
             assertNotNull(failure)
-            assertTrue(failure!!, failure!!.contains("心跳"))
+            assertTrue(failure!!, failure == str(R.string.ble_heartbeat_timeout))
             assertTrue(!engine.protocolReady)
         }
     }
@@ -217,7 +218,7 @@ class BleProtocolEngineSimulationTest {
             engine.onTransportError = { failure = it }
             engine.attach(screen.sink, 244, supportsWithResponse = true)
             waitFor { failure != null }
-            assertTrue(failure!!, failure!!.contains("必要能力"))
+            assertTrue(failure!!, failure!!.startsWith(str(R.string.ble_missing_capability, "X").substringBefore("X")))
         }
     }
 

@@ -1,5 +1,7 @@
 package top.maler.motogps.map
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.content.Context
 import android.text.format.Formatter
 import android.util.Log
@@ -33,7 +35,7 @@ class SurroundingMapStore(
     private val scope: CoroutineScope,
     gatewayBaseUrl: String?,
 ) {
-    var statusText by mutableStateOf("在线地图优先，离线地图备用")
+    var statusText by mutableStateOf(str(R.string.map_status_default))
         private set
     var isDownloading by mutableStateOf(false)
         private set
@@ -98,10 +100,10 @@ class SurroundingMapStore(
         }
         val tiles = try {
             MapTilePlanner.aroundGcj02(latitudeDeg, longitudeDeg, 500.0).toSet().toList().also {
-                if (it.isEmpty() || it.size > 64 || !it.all(MapTileId::isValid)) throw MapException("地图区域无效")
+                if (it.isEmpty() || it.size > 64 || !it.all(MapTileId::isValid)) throw MapException(str(R.string.map_area_invalid))
             }
         } catch (_: Exception) {
-            statusText = "此位置暂时没有周边地图"
+            statusText = str(R.string.map_status_none_here)
             return
         }
         lastOrigin = origin
@@ -118,7 +120,7 @@ class SurroundingMapStore(
             }
             if (generation != current) return@launch
             emit(documents.values.toList(), origin, includeFallback = documents.size != tiles.size)
-            statusText = if (documents.size == tiles.size) "正在更新 · 已缓存周边地图" else "正在加载在线周边地图"
+            statusText = if (documents.size == tiles.size) str(R.string.map_status_updating_cached) else str(R.string.map_status_loading_online)
             var failed = false
             // A small viewport touches 4–9 tiles. Bounded concurrency keeps
             // navigation and user-initiated downloads responsive.
@@ -146,14 +148,14 @@ class SurroundingMapStore(
             val complete = documents.size == tiles.size
             val hasOfflineGeometry = emit(documents.values.toList(), origin, includeFallback = !complete)
             if (!failed && complete) {
-                statusText = if (needsRefresh.isEmpty()) "周边地图已就绪 · 使用缓存" else "在线周边地图"
+                statusText = if (needsRefresh.isEmpty()) str(R.string.map_status_ready_cached) else str(R.string.map_status_online)
                 retryAfterMs = System.currentTimeMillis() + 24L * 60 * 60 * 1_000
             } else {
                 retryAfterMs = System.currentTimeMillis() + 30_000
                 statusText = when {
-                    complete -> "离线地图 · 当前区域已缓存"
-                    hasOfflineGeometry -> "离线地图 · 当前区域仅部分覆盖"
-                    else -> "在线地图不可用 · 此处无离线地图"
+                    complete -> str(R.string.map_status_offline_complete)
+                    hasOfflineGeometry -> str(R.string.map_status_offline_partial)
+                    else -> str(R.string.map_status_unavailable)
                 }
             }
             reloadPacks()
@@ -174,7 +176,7 @@ class SurroundingMapStore(
         browseFocus = null
         lastOrigin = null
         retryAfterMs = null
-        statusText = "在线地图优先，离线地图备用"
+        statusText = str(R.string.map_status_default)
     }
 
     fun download(name: String, detail: String, tiles: List<MapTileId>) =
@@ -188,7 +190,7 @@ class SurroundingMapStore(
         val current = downloadGeneration
         isDownloading = true
         downloadProgress = 0.0
-        downloadMessage = "正在准备下载…"
+        downloadMessage = str(R.string.map_preparing_download)
         downloadJob = scope.launch {
             try {
                 val id = resolveId()
@@ -216,17 +218,17 @@ class SurroundingMapStore(
                                 verifiedBytes += bytes
                                 downloadProgress = completed.toDouble() / tiles.size
                                 val size = Formatter.formatShortFileSize(context, verifiedBytes)
-                                downloadMessage = "已下载 $size · ${(downloadProgress * 100).toInt()}%"
+                                downloadMessage = str(R.string.map_downloaded_size, size, (downloadProgress * 100).toInt())
                             }
                         }
                     }
                 }
                 if (downloadGeneration != current) return@launch
-                downloadMessage = "下载完成，可离线使用"
+                downloadMessage = str(R.string.map_download_done)
             } catch (error: CancellationException) {
-                if (downloadGeneration == current) downloadMessage = "下载已暂停，可继续下载"
+                if (downloadGeneration == current) downloadMessage = str(R.string.map_download_paused)
             } catch (error: Exception) {
-                if (downloadGeneration == current) downloadMessage = "下载已暂停：${error.message}；已完成部分已保留"
+                if (downloadGeneration == current) downloadMessage = str(R.string.map_download_paused_error, error.message.orEmpty())
             }
             if (downloadGeneration != current) return@launch
             isDownloading = false
@@ -241,7 +243,7 @@ class SurroundingMapStore(
         downloadGeneration += 1
         isDownloading = false
         activeDownloadId = null
-        if (downloadMessage != null) downloadMessage = "下载已暂停，可继续下载"
+        if (downloadMessage != null) downloadMessage = str(R.string.map_download_paused)
         scope.launch { reloadPacks() }
     }
 
@@ -261,7 +263,7 @@ class SurroundingMapStore(
         scope.launch {
             try {
                 cache.clearTemporaryCache()
-                downloadMessage = "临时缓存已清除，已下载地图保留"
+                downloadMessage = str(R.string.map_cache_cleared)
             } catch (error: Exception) {
                 downloadMessage = error.message
             }
@@ -273,7 +275,7 @@ class SurroundingMapStore(
             packs = cache.packs()
             cache.takeRecoveryNotice()?.let { downloadMessage = it }
         } catch (error: Exception) {
-            downloadMessage = "无法读取离线地图：${error.message}"
+            downloadMessage = str(R.string.map_read_failed, error.message.orEmpty())
         }
     }
 
@@ -340,7 +342,7 @@ class SurroundingMapStore(
         const val BUNDLED_SAMPLE = "jinan_map_scene_sample.json"
 
         private fun loaderFor(baseUrl: String?): suspend (MapTileId) -> ByteArray = { tile ->
-            val url = baseUrl ?: throw MapException("请先在网关设置中填写服务地址")
+            val url = baseUrl ?: throw MapException(str(R.string.gateway_missing))
             GatewayClient(url).mapTile(tile.z, tile.x, tile.y, MapTileDocument.MAXIMUM_BYTES)
         }
     }

@@ -1,5 +1,8 @@
 package top.maler.motogps.app
 
+import androidx.annotation.StringRes
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,8 +56,10 @@ private class PreferencesStore(context: Context) : KeyValueStore {
     fun remove(key: String) = preferences.edit { remove(key) }
 }
 
-enum class RoundDisplayPage(val wireId: Int, val title: String) {
-    SPEED(1, "码表"), COMPASS(2, "指南针"), MUSIC(3, "音乐"), CAMERA(4, "运动相机");
+enum class RoundDisplayPage(val wireId: Int, @StringRes private val titleRes: Int) {
+    SPEED(1, R.string.page_speed), COMPASS(2, R.string.page_compass), MUSIC(3, R.string.page_music), CAMERA(4, R.string.page_camera);
+
+    val title: String get() = str(titleRes)
 
     data class Entry(val page: RoundDisplayPage, val visible: Boolean)
 
@@ -205,9 +210,9 @@ class AppModel(private val context: Context) {
             searchLocationStatus = status
             if (isPlanningRoutePreview && routePreviewJob == null && searchLocation.latestPoint == null) {
                 if (status == SearchLocationStatus.PERMISSION_DENIED) {
-                    failRoutePreview("需要当前位置才能规划路线，请在系统设置中允许定位")
+                    failRoutePreview(str(R.string.err_location_required_plan))
                 } else if (status == SearchLocationStatus.UNAVAILABLE) {
-                    failRoutePreview("暂时无法获取当前位置，请到开阔位置后重试")
+                    failRoutePreview(str(R.string.err_location_unavailable_retry))
                 }
             }
         }
@@ -260,45 +265,45 @@ class AppModel(private val context: Context) {
 
     val primaryActionTitle: String
         get() = when {
-            isNavigationActive -> "结束导航"
-            isPlanningRoutePreview -> "正在规划路线"
-            selectedPlace == null -> "请先选择终点"
-            selectedRoutePreview == null -> "重新规划路线"
-            else -> "开始导航"
+            isNavigationActive -> str(R.string.end_navigation)
+            isPlanningRoutePreview -> str(R.string.planning_route)
+            selectedPlace == null -> str(R.string.choose_destination_first)
+            selectedRoutePreview == null -> str(R.string.replan_route)
+            else -> str(R.string.start_navigation)
         }
 
     val activeDestinationName: String
-        get() = if (isDemoActive) "Glimpse 演示路线" else selectedPlace?.name ?: "目的地"
+        get() = if (isDemoActive) str(R.string.demo_route_name) else selectedPlace?.name ?: str(R.string.destination)
 
     val phaseDetail: String
         get() {
             navigationFailure?.let { return it }
             if (isDemoActive && navigation.stateName == "navigating") {
-                return if (deviceReady) "真实济南路网正在同步 · ${JinanDemoFixture.ROAD_ATTRIBUTION}"
-                else "真实济南路网运行中 · ${JinanDemoFixture.ROAD_ATTRIBUTION}"
+                return if (deviceReady) str(R.string.demo_syncing, JinanDemoFixture.ROAD_ATTRIBUTION)
+                else str(R.string.demo_running, JinanDemoFixture.ROAD_ATTRIBUTION)
             }
             return when (navigation.stateName) {
-                "acquiring" -> "请保持精确定位开启"
-                "planning" -> "正在读取高德实时路线与路况"
-                "navigating" -> if (deviceReady) "手机可以锁屏并放入口袋" else "手机继续导航，圆屏连接后自动同步"
-                "rerouting" -> "新路线生成后会自动同步到圆屏"
-                "arrived" -> "本次导航已经完成"
-                else -> "选择终点后，路线会通过蓝牙发送到圆屏"
+                "acquiring" -> str(R.string.phase_acquiring)
+                "planning" -> str(R.string.phase_planning)
+                "navigating" -> if (deviceReady) str(R.string.phase_navigating_ready) else str(R.string.phase_navigating_waiting)
+                "rerouting" -> str(R.string.phase_rerouting)
+                "arrived" -> str(R.string.phase_arrived)
+                else -> str(R.string.phase_idle)
             }
         }
 
     val searchScopeText: String
         get() = when (searchLocationStatus) {
-            SearchLocationStatus.AVAILABLE -> "已按当前位置优先排序"
-            SearchLocationStatus.PREPARING -> "正在获取当前位置；暂按全国搜索"
-            SearchLocationStatus.PERMISSION_DENIED -> "未获定位权限；暂按全国搜索"
-            SearchLocationStatus.UNAVAILABLE -> "当前位置暂不可用；暂按全国搜索"
+            SearchLocationStatus.AVAILABLE -> str(R.string.search_scope_available)
+            SearchLocationStatus.PREPARING -> str(R.string.search_scope_preparing)
+            SearchLocationStatus.PERMISSION_DENIED -> str(R.string.search_scope_denied)
+            SearchLocationStatus.UNAVAILABLE -> str(R.string.search_scope_unavailable)
         }
 
     // ------------------------------------------------------------- gateway
 
     suspend fun saveGatewayAddress(address: String) {
-        if (isNavigationActive || isUpdatingGateway) throw IllegalStateException("请先结束导航，再更换网关地址。")
+        if (isNavigationActive || isUpdatingGateway) throw IllegalStateException(str(R.string.end_nav_before_gateway))
         val url = GatewayConfiguration.normalizedUrl(address)
         isUpdatingGateway = true
         try {
@@ -317,11 +322,11 @@ class AppModel(private val context: Context) {
         return try {
             val health = GatewayClient(url).health()
             if (health.status != "ok") throw IllegalStateException()
-            if (health.readyForLiveNavigation) "网关已连接，已启用实时导航配置。" else "网关已连接，但尚未启用实时导航。请检查服务端配置。"
+            if (health.readyForLiveNavigation) str(R.string.gateway_ok_live) else str(R.string.gateway_ok_not_live)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            "连接失败，请检查地址、HTTPS 证书和网关是否已启动。"
+            str(R.string.gateway_connect_failed)
         }
     }
 
@@ -390,7 +395,7 @@ class AppModel(private val context: Context) {
         if (isUpdatingGateway || client == null || !isGatewayConfigured) {
             placeResults = emptyList()
             isSearchingPlaces = false
-            if (query.length >= 2) placeSearchFailure = "请先在网关设置中填写服务地址"
+            if (query.length >= 2) placeSearchFailure = str(R.string.gateway_missing)
             return
         }
         if (query.length < 2 || selectedPlace?.name == query) {
@@ -409,13 +414,13 @@ class AppModel(private val context: Context) {
                 if (destinationQuery.trim() != query) return@launch
                 placeResults = deduplicated(places)
                 isSearchingPlaces = false
-                placeSearchFailure = if (placeResults.isEmpty()) "没有找到，试试输入更完整的地点名" else null
+                placeSearchFailure = if (placeResults.isEmpty()) str(R.string.search_no_results) else null
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 placeResults = emptyList()
                 isSearchingPlaces = false
-                placeSearchFailure = "地点搜索失败，请检查网络后重试"
+                placeSearchFailure = str(R.string.search_failed)
             }
         }
     }
@@ -431,7 +436,7 @@ class AppModel(private val context: Context) {
     fun planRoutePreview() {
         if (isNavigationActive || isUpdatingGateway || selectedPlace == null) return
         if (!isGatewayConfigured) {
-            failRoutePreview("请先在网关设置中填写服务地址")
+            failRoutePreview(str(R.string.gateway_missing))
             return
         }
         routePreviewGeneration += 1
@@ -445,7 +450,7 @@ class AppModel(private val context: Context) {
         isPlanningRoutePreview = true
 
         if (searchLocationStatus == SearchLocationStatus.PERMISSION_DENIED) {
-            failRoutePreview("需要当前位置才能规划路线，请在系统设置中允许定位")
+            failRoutePreview(str(R.string.err_location_required_plan))
             return
         }
         // Always wait for a new fix: reusing the search-bias location can build
@@ -477,7 +482,7 @@ class AppModel(private val context: Context) {
                 val candidates = routes.mapIndexed { index, route -> RoutePreviewCandidate(index, route) }
                 val first = candidates.firstOrNull()
                 if (first == null) {
-                    failRoutePreview("高德没有返回可用路线，请稍后重试")
+                    failRoutePreview(str(R.string.amap_no_route))
                     return@launch
                 }
                 routePreviewCandidates = candidates
@@ -488,7 +493,7 @@ class AppModel(private val context: Context) {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                failRoutePreview("路线规划失败，请检查网络后重试")
+                failRoutePreview(str(R.string.route_failed_network))
             } finally {
                 if (routePreviewGeneration == generation) routePreviewJob = null
             }
@@ -529,19 +534,19 @@ class AppModel(private val context: Context) {
     fun startNavigation() {
         val client = gatewayClient
         if (isUpdatingGateway || client == null || !isGatewayConfigured) {
-            navigationFailure = "请先在网关设置中填写服务地址"
+            navigationFailure = str(R.string.gateway_missing)
             return
         }
         val place = selectedPlace ?: run {
-            navigationFailure = "请先从搜索结果中选择终点"
+            navigationFailure = str(R.string.pick_destination_from_results)
             return
         }
         val preview = selectedRoutePreview ?: run {
-            navigationFailure = "请先完成路线规划并选择一条路线"
+            navigationFailure = str(R.string.plan_and_pick_route)
             return
         }
         val origin = routePreviewOrigin ?: run {
-            navigationFailure = "路线起点已失效，请重新规划路线"
+            navigationFailure = str(R.string.route_origin_stale)
             planRoutePreview()
             return
         }

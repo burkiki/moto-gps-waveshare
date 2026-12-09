@@ -32,6 +32,8 @@ class UiSmokeTest {
 
     private lateinit var scenario: ActivityScenario<MainActivity>
 
+    private fun s(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
     @Before
     fun launch() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -51,11 +53,11 @@ class UiSmokeTest {
 
     @Test
     fun homeShowsSearchAndGatewaySetup() {
-        compose.onNodeWithText("出发").assertExists()
+        compose.onNodeWithText(s(R.string.go_title)).assertExists()
         compose.onNodeWithTag("destination-search-field").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("连接运动相机"))
-        compose.onNodeWithText("连接运动相机").assertExists()
-        compose.onNodeWithText("我的圆屏").assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(s(R.string.connect_action_camera)))
+        compose.onNodeWithText(s(R.string.connect_action_camera)).assertExists()
+        compose.onNodeWithText(s(R.string.my_display)).assertExists()
     }
 
     @Test
@@ -63,31 +65,31 @@ class UiSmokeTest {
         compose.onNodeWithTag("gateway-settings-toolbar").performClick()
         compose.onNodeWithTag("gateway-address-field").performTextInput("http://nav.example.com")
         compose.onNodeWithTag("gateway-save-button").performClick()
-        compose.waitUntilExactlyOneExists(hasText("请填写有效的 HTTPS 网关地址", substring = true), 5_000)
-        compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNodeWithText("出发").assertExists()
+        compose.waitUntilExactlyOneExists(hasText(s(R.string.gw_invalid_address).take(20), substring = true), 5_000)
+        compose.onNodeWithContentDescription(s(R.string.back)).performClick()
+        compose.onNodeWithText(s(R.string.go_title)).assertExists()
     }
 
     @Test
     fun opensCameraSelectionAndReturnsToHome() {
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("连接运动相机"))
-        compose.onNodeWithText("连接运动相机").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(s(R.string.connect_action_camera)))
+        compose.onNodeWithText(s(R.string.connect_action_camera)).performClick()
         compose.onNodeWithText("DJI Osmo").assertExists()
         compose.onNodeWithText("Insta360").assertExists()
-        compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNodeWithText("出发").assertExists()
+        compose.onNodeWithContentDescription(s(R.string.back)).performClick()
+        compose.onNodeWithText(s(R.string.go_title)).assertExists()
     }
 
     @Test
     fun deviceAndMapPagesOpen() {
         compose.onNodeWithTag("device-details-button").performClick()
         compose.onNodeWithTag("device-details-sheet").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("音乐控制"))
-        compose.onNodeWithText("音乐控制").assertExists()
-        compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("地图与离线下载"))
-        compose.onNodeWithText("地图与离线下载").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(s(R.string.music_control)))
+        compose.onNodeWithText(s(R.string.music_control)).assertExists()
+        compose.onNodeWithContentDescription(s(R.string.back)).performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(s(R.string.maps_offline)))
+        compose.onNodeWithText(s(R.string.maps_offline)).performClick()
         compose.onNodeWithTag("map-downloads-sheet").assertExists()
-        compose.onNodeWithText("济南基础地图 · 随 App 提供").assertExists()
+        compose.onNodeWithText(s(R.string.jinan_bundled_map)).assertExists()
     }
 }

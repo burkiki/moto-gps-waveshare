@@ -1,5 +1,7 @@
 package top.maler.motogps.ui
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,7 +91,7 @@ fun RouteOverviewMap(
         }
         if (projection != null) {
             Text(
-                "高德驾车路线 · 本地绘制",
+                str(R.string.amap_drawn_locally),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),

@@ -1,5 +1,8 @@
 package top.maler.motogps.nav
 
+import androidx.annotation.StringRes
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.asin
@@ -15,11 +18,14 @@ import top.maler.motogps.model.RouteRequest
 import top.maler.motogps.model.TrafficLevel
 import top.maler.motogps.model.WGS84Point
 
-enum class TrafficSummary(val text: String) {
-    NONE("暂无分段路况"),
-    HEAVY("拥堵较多"),
-    PARTIAL("部分路段缓行"),
-    CLEAR("路况顺畅"),
+enum class TrafficSummary(@StringRes private val textRes: Int) {
+    NONE(R.string.traffic_none),
+    HEAVY(R.string.traffic_heavy),
+    PARTIAL(R.string.traffic_partial),
+    CLEAR(R.string.traffic_clear),
+    ;
+
+    val text: String get() = str(textRes)
 }
 
 data class RoutePreviewCandidate(val ordinal: Int, val route: RoutePlan) {
@@ -27,9 +33,9 @@ data class RoutePreviewCandidate(val ordinal: Int, val route: RoutePlan) {
 
     val title: String
         get() = when (ordinal) {
-            0 -> "推荐路线"
-            1 -> "备选路线一"
-            else -> "备选路线二"
+            0 -> str(R.string.route_recommended)
+            1 -> str(R.string.route_alt_1)
+            else -> str(R.string.route_alt_2)
         }
 
     val distanceText: String get() = formatDistance(route.totalDistanceM)
@@ -37,7 +43,7 @@ data class RoutePreviewCandidate(val ordinal: Int, val route: RoutePlan) {
     val durationText: String
         get() {
             val minutes = max(1, (route.totalDurationS / 60.0).roundToInt())
-            return if (minutes >= 60) "${minutes / 60} 小时 ${minutes % 60} 分" else "$minutes 分钟"
+            return if (minutes >= 60) str(R.string.duration_hours_minutes, minutes / 60, minutes % 60) else str(R.string.duration_minutes, minutes)
         }
 
     val trafficSummary: TrafficSummary
@@ -72,7 +78,7 @@ fun formatDistance(meters: Double): String = when {
 fun formatDuration(seconds: Long): String {
     if (seconds <= 0) return "--"
     val minutes = max(1, (seconds / 60.0).roundToInt())
-    return if (minutes >= 60) "${minutes / 60}时${minutes % 60}分" else "${minutes}分钟"
+    return if (minutes >= 60) str(R.string.duration_short_hm, minutes / 60, minutes % 60) else str(R.string.duration_short_m, minutes)
 }
 
 /**

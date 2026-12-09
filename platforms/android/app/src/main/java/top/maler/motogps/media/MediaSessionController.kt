@@ -1,5 +1,7 @@
 package top.maler.motogps.media
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -144,11 +146,11 @@ class MediaSessionController(private val context: Context) {
         handler.removeCallbacks(progressTick)
         val current = controller
         if (!hasAccess) {
-            onStateChange?.invoke(disconnected("需要通知使用权"))
+            onStateChange?.invoke(disconnected(str(R.string.media_needs_access)))
             return
         }
         if (current == null) {
-            onStateChange?.invoke(disconnected("尚未播放"))
+            onStateChange?.invoke(disconnected(str(R.string.media_not_playing)))
             return
         }
         val metadata = current.metadata
@@ -169,7 +171,7 @@ class MediaSessionController(private val context: Context) {
                 positionSeconds = clampedSeconds(positionMs(state)),
                 durationSeconds = clampedSeconds(durationMs),
                 sourceName = sourceName(current.packageName),
-                trackTitle = title.ifEmpty { "尚未播放" },
+                trackTitle = title.ifEmpty { str(R.string.media_not_playing) },
                 artistName = artist,
             ),
         )
@@ -266,7 +268,7 @@ class MediaSessionController(private val context: Context) {
         trackToken = 0,
         positionSeconds = 0,
         durationSeconds = 0,
-        sourceName = "音乐",
+        sourceName = str(R.string.page_music),
         trackTitle = title,
         artistName = "",
     )
