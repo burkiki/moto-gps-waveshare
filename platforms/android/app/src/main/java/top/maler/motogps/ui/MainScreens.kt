@@ -327,14 +327,27 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
 
                 model.hasRoutePreview -> {
                     section("map") {
-                        RouteOverviewMap(
-                            candidates = model.routePreviewCandidates,
-                            selectedId = model.selectedRoutePreviewId,
-                            origin = model.routePreviewOrigin,
-                            destination = place.location,
-                            description = str(R.string.route_overview_to, place.name),
-                            modifier = Modifier.fillMaxWidth().height(260.dp).testTag("route-preview-map"),
-                        )
+                        val osmRoutes = model.routePreviewCandidates.all { it.route.provider == "osm" }
+                        if (osmRoutes) {
+                            OsmRouteMap(
+                                candidates = model.routePreviewCandidates,
+                                selectedId = model.selectedRoutePreviewId,
+                                origin = model.routePreviewOrigin,
+                                destination = place.location,
+                                description = str(R.string.route_overview_to, place.name),
+                                onSelect = model::selectRoutePreview,
+                                modifier = Modifier.fillMaxWidth().height(340.dp).testTag("route-preview-map"),
+                            )
+                        } else {
+                            RouteOverviewMap(
+                                candidates = model.routePreviewCandidates,
+                                selectedId = model.selectedRoutePreviewId,
+                                origin = model.routePreviewOrigin,
+                                destination = place.location,
+                                description = str(R.string.route_overview_to, place.name),
+                                modifier = Modifier.fillMaxWidth().height(260.dp).testTag("route-preview-map"),
+                            )
+                        }
                     }
                     section("options", header = str(R.string.choose_route), footer = str(if (model.isBuiltinRouting) R.string.choose_route_footer_builtin else R.string.choose_route_footer)) {
                         model.routePreviewCandidates.forEachIndexed { index, candidate ->

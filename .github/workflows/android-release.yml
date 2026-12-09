@@ -45,7 +45,7 @@ jobs:
         run: |
           VERSION="${VERSION_NAME#v}"
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease \
-            -PmotoVersionName="$VERSION" -PmotoVersionCode=$((100 + ${{ github.run_number }}))
+            -PmotoVersionName="$VERSION" -PmotoVersionCode=$((100 + ${{ github.run_number }})) -PmotoAbis=arm64-v8a
           mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/glimpse-$VERSION.apk"
       - name: Check signature
         run: |

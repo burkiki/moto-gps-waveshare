@@ -42,7 +42,10 @@ android {
         buildConfigField("String", "BUNDLED_GATEWAY_BASE_URL", "\"$bundledGatewayBaseUrl\"")
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            // Release APKs for phones pass -PmotoAbis=arm64-v8a: the map engine
+            // adds ~13 MB per ABI. Default keeps emulators and older phones.
+            abiFilters += ((findProperty("motoAbis") as String?) ?: "arm64-v8a,armeabi-v7a,x86_64")
+                .split(',').map(String::trim).filter(String::isNotEmpty)
         }
         externalNativeBuild {
             cmake {
@@ -172,6 +175,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.maplibre.android)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

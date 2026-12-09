@@ -74,6 +74,9 @@ class ProtomapsSource(
         }
     }
 
+    /** URL of the newest Protomaps build, for MapLibre's pmtiles:// source on the route screen. */
+    suspend fun currentBuildUrl(): String = currentArchive(replacing = null).build.url
+
     private suspend fun retrieve(current: Archive, z: Int, x: Int, y: Int): ByteArray {
         val data = findTile(current, zxyToTileId(z, x, y))
         val retrievedAt = Instant.ofEpochMilli(clock()).toString()
