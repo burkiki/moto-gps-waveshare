@@ -324,4 +324,4 @@ python -m esptool --chip esp32s3 --port "$MOTO_PORT" write_flash 0 "$MOTO_BACKUP
 复现记录见[已知问题](KNOWN_ISSUES.md)。需要求助时附型号、软件版本、失败步骤和脱敏错误日志，
 不要附 Key、整片备份或个人位置轨迹。
 
-下一步：[功能与使用说明书](USER_MANUAL.md) · [路线网关配置](GATEWAY_SETUP.md) · [回到仓库主页](../README.md)
+下一步：[功能与使用说明书](USER_MANUAL.md) · [路线网关配置](GATEWAY_SETUP.md) · [回到仓库主页](../README.zh.md)

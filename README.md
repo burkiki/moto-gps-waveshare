@@ -1,312 +1,433 @@
-<p>
-  <a href="https://xuebao.us/">
-    <img src="assets/brand/xuebao-banner-zh.png" width="1280" alt="雪豹 AI 为本项目提供开发支持：满血模型 · 稳定服务；GPT 倍率 0.2，Claude 倍率 0.35，国模聚合，DeepSeek 低至 3 折；每邀请一人奖励 $0.5，上不封顶！">
-  </a>
-</p>
+> **Language:** English · [中文 (original author's README)](README.zh.md)
 
-> **语言 / Language:** 中文 · [English](README.en.md)
+# Glimpse — Android / Netherlands fork
 
-# Glimpse
+This is **burkiki's fork** of [MOTO GPS – Waveshare Edition](https://github.com/mx3353672833-debug/moto-gps-waveshare)
+by **[Maler X](https://github.com/mx3353672833-debug)**. The round-display concept and firmware, the shared
+navigation core, the BLE protocol, the iPhone app, the hardware design and most of the documentation below
+are their work. All credit for the original project goes to them — please star and support the
+[original repository](https://github.com/mx3353672833-debug/moto-gps-waveshare).
 
-[Glimpse 官网](https://maler.top/) · [0.4.1 更新记录](docs/UPDATES_2026-11-30.md) · [Web 调试入口](https://maler.top/moto-gps/ride.html)
+This fork is about riding in the Netherlands and the rest of Europe with an **Android** phone, without
+running your own route server.
 
-![Glimpse 圆屏摩托车导航终端](assets/brand/moto-gps-cover.png)
+## What this fork adds
 
-**想自己做一台微雪版？从 [购买、固件烧录与 iPhone 安装教程](docs/WAVESHARE_DIY_GUIDE.md)开始。**
+All changes are in the Android app unless noted. They are tested with automated tests and live checks
+against the services they use; testing on real rides is ongoing.
 
-[功能与使用说明书](docs/USER_MANUAL.md) · [真实导航网关配置](docs/GATEWAY_SETUP.md)
+**Language**
+- Android app in **English and Dutch** (Chinese kept); the round display's texts translated too.
 
-**用安卓手机？** 仓库已包含原生 [Android App](platforms/android/README.md)（Kotlin + Compose，与 iOS 共用导航核心和蓝牙协议，不依赖 Google Play 服务），可自行编译安装；真机配对与骑行仍在验证中。继续改进可参考 [用 AI 开发安卓版本](docs/ANDROID_AI_GUIDE.md)。
+**Routing without a server**
+- Built-in routing on OpenStreetMap: routes from the public [Valhalla](https://valhalla1.openstreetmap.de)
+  server, place search from Photon plus [PDOK](https://www.pdok.nl/) for every Dutch address — no route gateway needed.
+- Avoid motorways, tolls and ferries.
+- Vector map (Protomaps) and a route preview map with alternatives.
+- Voice guidance through the phone's text-to-speech, and the speed limit of the road you are on.
+- Home and Work favourites.
+- GPX import (follow a recorded or drawn ride, rejoining it after a detour) and GPX export.
 
-~~**欢迎一起共创 Glimpse。** 如果你基于这个项目做出了安卓 App，希望你愿意把源码也公开到 GitHub，让其他人能够学习、使用并一起维护。可以先在 [Issues](https://github.com/mx3353672833-debug/moto-gps-waveshare/issues) 聊想做的功能，再通过 Pull Request 贡献代码、修复或文档；请附上构建说明和已测试的机型。我们会保留贡献者署名，相关代码沿用项目现有许可。具体参与方式见 [安卓共创邀请](docs/ANDROID_AI_GUIDE.md#一起开发安卓版本)。~~
+**Ride aids**
+- Rain radar along the route ([Buienradar](https://www.buienradar.nl), Netherlands and Belgium) with a spoken warning.
+- Wind, gusts, side wind and slippery-road warnings along the route ([Open-Meteo](https://open-meteo.com)).
+- Fixed speed cameras from OpenStreetMap, with a spoken warning (switch off where this is illegal, e.g. Germany).
+- Fuel range from your tank range, with a warning at 50 km left.
+- Ride log: distance, moving time, average and top speed, exported as GPX.
+- Optional, with your own free [TomTom](https://developer.tomtom.com) key: live traffic and traffic-aware
+  arrival times, business search, and petrol stations along the route.
 
-**当前手机版为 Glimpse 0.4.1（iOS 构建 11，安卓构建 10）。** [本版下载](https://github.com/mx3353672833-debug/moto-gps-waveshare/releases/tag/v0.4.1)提供安卓 APK 和需自行签名的 iPhone IPA。微雪圆屏固件可按教程从源码编译。
-教程包含设备选型、原厂备份、Xcode 个人签名、配对、演示与常见问题。
+**Round trips**
+- "Ride about 1–3 hours that way and come back": three loops to choose from, sized from the route's own time estimate.
+- Road types for round trips (fastest, main N-roads, quiet roads, or your own share of 90+ km/h roads),
+  with the split of the loop per speed limit (30, 50, 60, 80, 100 km/h …).
 
-**作者：Maler X · 署名 / 非商业使用 · 实验性样机**
+**Builds**
+- Signed release APKs for installing and updating with [Obtainium](https://github.com/ImranR98/Obtainium).
 
-一块装在车把上的圆屏，一个放在包里的 iPhone。手机负责定位、搜索与路线计算，
-圆屏通过蓝牙显示简洁导航、速度、相对航向，并遥控 Apple Music。
+**Not changed in this fork:** the iPhone app, the web debugging tool and the China (AMap) route gateway are
+as in the original project and still mostly in Chinese. The release links further down point to the
+original project's builds, not this fork's.
 
-项目基于 **Waveshare ESP32-S3-Touch-AMOLED-1.75C**，
-包含圆屏固件、iOS App、路线网关和网页调试工具。
+## Licence of this fork
 
-仓库同时收录自研电路板、V3 外壳、加工审阅资料和完整产品技术方案。
-当前运行版本仍是微雪成品板 + iPhone；自研部分按历史工程候选归档，具体版本见下方资料入口。
-B1 手机配套主板与 V3 外壳目前暂停推进，现阶段集中完善微雪版本。
-首图为产品外观效果图，实物与加工尺寸请以对应版本的工程文件为准。
+The fork keeps the original **[PolyForm Noncommercial 1.0.0](LICENSE.md)** licence and the author notices in
+[NOTICE](NOTICE). The changes in this fork are offered under the same licence: noncommercial use only.
 
-出发前在手机上搜索目的地、比较路线；开始导航后，车把上的圆屏显示眼前路口、
-转向动作和距离。地图围绕固定的车头箭头移动，灰色道路和建筑提供周围环境参照。
-滑动屏幕，还可以查看速度、航向，或操作 Apple Music。
+---
 
-[功能详解](#功能详解) · [使用流程](#使用流程) · [硬件与开发环境](#硬件与开发环境) ·
-[安装与配置](#安装与配置) · [开发与测试](#开发与测试) · [使用许可](#使用许可与署名)
+## Original project
 
-[产品参数](docs/PRODUCT_SPECIFICATIONS.md) · [电路板与外壳](hardware/README.md) ·
-[技术方案 PDF / DOCX](docs/technical-proposal/README.md) · [资料总目录](docs/PROJECT_DOCUMENTATION.md)
+*The rest of this page is the original project's README in English (the original author's Chinese version is
+[README.zh.md](README.zh.md)); "we" there means the original author.*
 
-## 电路板、外壳与产品资料
+[Glimpse website](https://maler.top/) · [0.4.1 release notes](docs/UPDATES_2026-11-30.en.md) · [Web debugging entry](https://maler.top/moto-gps/ride.html)
 
-| 资料 | 包含内容 | 入口 |
+![Glimpse round-display motorcycle navigation terminal](assets/brand/moto-gps-cover.png)
+
+**Want to build the Waveshare edition yourself? Start with the [buying, firmware flashing and iPhone installation guide](docs/WAVESHARE_DIY_GUIDE.en.md).**
+
+[Features and user manual](docs/USER_MANUAL.en.md) · [Live navigation gateway configuration](docs/GATEWAY_SETUP.en.md)
+
+**Using an Android phone?** The repository now includes a native [Android app](platforms/android/README.en.md) (Kotlin + Compose, sharing the navigation core and BLE protocol with iOS, no Google Play services required) that you can build and install; pairing and rides on real phones are still being verified. To keep improving it, see [Build an Android version with AI](docs/ANDROID_AI_GUIDE.en.md).
+
+~~**Help build Glimpse.** If you build an Android app from this project, we'd love you to share its source
+on GitHub so others can learn from it, use it and help maintain it. Start a conversation in
+[Issues](https://github.com/mx3353672833-debug/moto-gps-waveshare/issues), then contribute code, fixes or
+documentation through Pull Requests with build instructions and tested-device details. We'll retain
+contributor attribution, and the existing project licence still applies. See the
+[Android collaboration invitation](docs/ANDROID_AI_GUIDE.en.md#lets-build-the-android-version-together) for ways to join in.~~
+
+**Current phone release: Glimpse 0.4.1 (iOS build 11, Android build 10).** The [release](https://github.com/mx3353672833-debug/moto-gps-waveshare/releases/tag/v0.4.1) includes a signed Android APK and an unsigned iPhone IPA for user-side signing. Build the Waveshare firmware from source using the guide.
+The guide covers device selection, factory backup, Xcode personal signing, pairing, the demo and
+frequently asked questions.
+
+**Author: Maler X · Attribution / noncommercial use · Experimental prototype**
+
+A round display on the handlebar, an iPhone in your bag. The phone handles positioning, search and
+route calculation, while the round display shows terse navigation, speed and relative heading over
+Bluetooth and controls Apple Music.
+
+The project is built on the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** and includes round-display
+firmware, an iOS app, a route gateway and a web debugging tool.
+
+The repository also collects the in-house circuit board, the V3 enclosure, manufacturing review
+material and the complete technical proposal.
+The version running today is still the Waveshare production board plus an iPhone; the in-house part
+is archived as historical engineering candidates, and the versions are listed at the entry points
+below.
+Work on the B1 phone companion board and V3 enclosure is paused; the current focus is improving the Waveshare edition.
+The first image is a product rendering; for physical and manufacturing dimensions rely on the
+engineering files of the matching version.
+
+Before setting off you search for a destination on the phone and compare routes; once navigation
+starts, the round display on the handlebar shows the junction ahead, the turn action and the
+distance. The map moves around a fixed heading arrow, with grey roads and buildings for surrounding
+context.
+Swipe the screen to view speed, heading, or to control Apple Music.
+
+[Feature details](#feature-details) · [Using it](#using-it) · [Hardware and development environment](#hardware-and-development-environment) ·
+[Installation and configuration](#installation-and-configuration) · [Development and testing](#development-and-testing) · [License and attribution](#license-and-attribution)
+
+[Product specifications](docs/PRODUCT_SPECIFICATIONS.en.md) · [Circuit board and enclosure](hardware/README.en.md) ·
+[Technical proposal PDF / DOCX](docs/technical-proposal/README.en.md) · [Documentation index](docs/PROJECT_DOCUMENTATION.en.md)
+
+## Board, enclosure and product documentation
+
+| Material | What it contains | Entry point |
 | --- | --- | --- |
-| 产品说明与技术参数 | 微雪样机与自研 A1 对照、显示与通信、结构尺寸、数据来源与验证状态 | [产品参数](docs/PRODUCT_SPECIFICATIONS.md) |
-| H0175 EVT A1 自研主板 | KiCad 原理图与四层 PCB、项目符号封装库、BOM/CPL、Gerber/钻孔、装配图、ERC/DRC 和 SHA-256 | [A1 完整审阅包](hardware/manufacturing/engineering-candidates/rev-a1-h0175-evt1-20260903/README_DO_NOT_ORDER.md) |
-| Rev A0 R4 主板 | A1 之前的路由基线与完整电气审阅资料，保留早期修订供比较 | [R4 审阅包](hardware/manufacturing/engineering-candidates/rev-a0-20260903-r4/README_DO_NOT_ORDER.md) |
-| V3 自研外壳 | 参数化 CAD、前框/后壳/卡口 STEP 与 STL、装配模型、二维图、结构规格及外观渲染 | [V3 文件说明](hardware/mechanical/README.md) |
-| 产品技术方案 | H0175 EVT A1 与 Rev A0 两版 Markdown、PDF、可编辑 Word，附系统架构与产品配图 | [阅读与下载](docs/technical-proposal/README.md) |
-| 审查与生成工具 | 器件封装审计、电气检查、候选包导出脚本及硬件发布检查测试 | [硬件工具](scripts/hardware/README.md) |
+| Product description and technical parameters | Waveshare prototype compared with the in-house A1, display and communication, mechanical dimensions, data sources and verification status | [Product specifications](docs/PRODUCT_SPECIFICATIONS.en.md) |
+| H0175 EVT A1 in-house main board | KiCad schematic and four-layer PCB, project symbol and footprint libraries, BOM/CPL, Gerber and drill files, assembly drawings, ERC/DRC and SHA-256 | [Full A1 review package](hardware/manufacturing/engineering-candidates/rev-a1-h0175-evt1-20260903/README_DO_NOT_ORDER.en.md) |
+| Rev A0 R4 main board | The routing baseline before A1 with the complete electrical review material, keeping the earlier revision for comparison | [R4 review package](hardware/manufacturing/engineering-candidates/rev-a0-20260903-r4/README_DO_NOT_ORDER.en.md) |
+| V3 in-house enclosure | Parametric CAD, front bezel / rear shell / mount in STEP and STL, assembly model, 2D drawings, mechanical specification and appearance renders | [V3 file notes](hardware/mechanical/README.md) |
+| Technical proposal | H0175 EVT A1 and Rev A0 in Markdown, PDF and editable Word, with system architecture and product figures | [Read and download](docs/technical-proposal/README.en.md) |
+| Review and generation tools | Component footprint audit, electrical checks, candidate package export scripts and hardware release check tests | [Hardware tools](scripts/hardware/README.md) |
 
-自研 A1 使用 Ø52 mm 四层板，历史方案集成 ESP32-S3、LC76G、IMU、磁力计和
-充电电源；V3 外壳名义主体 Ø61 × 16 mm，含卡口约 19 mm。这些参数属于自研
-设计资料，与当前微雪板的尺寸和器件配置分开列出。A1、R4 均为工程审阅版本，
-保留原有 `DO NOT ORDER` 标识；上传资料不代表恢复打样或已完成生产验收。
+The in-house A1 uses a Ø52 mm four-layer board; the historical design integrated an ESP32-S3, an
+LC76G, an IMU, a magnetometer and charging power.
+The V3 enclosure has a nominal body of Ø61 × 16 mm, about 19 mm including the mount. These
+parameters belong to the in-house design material and are listed separately from the dimensions and
+component configuration of the current Waveshare board. Both A1 and R4 are engineering review
+versions and keep their original `DO NOT ORDER` marking; publishing the material does not mean
+prototyping has resumed or production acceptance has been completed.
 
-![H0175 EVT A1 自研主板正面预览](hardware/manufacturing/engineering-candidates/rev-a1-h0175-evt1-20260903/previews/pcb-top-3d.png)
+![H0175 EVT A1 in-house main board, top preview](hardware/manufacturing/engineering-candidates/rev-a1-h0175-evt1-20260903/previews/pcb-top-3d.png)
 
-![V3 外壳装配模型](hardware/mechanical/generated/v3/previews/v3-isometric.png)
+![V3 enclosure assembly model](hardware/mechanical/generated/v3/previews/v3-isometric.png)
 
-## 目前有什么
+## What it does today
 
-| 模块 | 功能 |
+| Module | What it does |
 | --- | --- |
-| 圆屏导航 | 白色路线、下一动作图标与距离；真实道路限速和红绿灯倒计时尚未接通 |
-| iPhone | 原生导航栏与分组列表、浅深色与大字体、位置偏置搜索、搜索历史、路线预览与候选选择 |
-| 导航逻辑 | 共享 C++ 核心，路线进度、偏航检测、联网重算与周期路线/路况刷新 |
-| 灰色道路 / 建筑 | 默认在线加载周边 OSM / Protomaps 底图；支持城市、区县与沿途下载，保留内置济南地图兜底 |
-| 马表 / 航向 | 手机定位提供速度与行驶方向，板载 QMI8658 辅助相对转向 |
-| 音乐 | 歌名、歌手、播放控制，以及 Apple Music 或安卓播放器提供的当前专辑封面 |
-| 运动相机 | 从首页选择相机、控制录像，在导航页查看相机确认的录制状态 |
-| 圆屏设置 | 在手机上调节亮度，自选辅助页面及滑动顺序 |
-| 动效 / 触摸 | 黑白 Logo 淡入淡出、连接状态过渡、滑动切页、指示点自动隐藏、PWR 长按关机 |
-| 演示 | 济南大数据产业基地 D 栋附近 → 浪潮总部附近；在线请求与 OSM 离线回退明确区分 |
+| Round-display navigation | White route line, next-manoeuvre icon and distance; live road speed limits and traffic-light countdown are not connected |
+| iPhone | Native navigation bars and grouped lists, light/dark appearance and large text, location-biased search, history, route preview and selection |
+| Navigation logic | Shared C++ core: route progress, off-route detection, online rerouting and periodic route / traffic refresh |
+| Grey roads / buildings | Surrounding OSM / Protomaps maps load online by default; city, district and route-corridor downloads, with the bundled Jinan map retained as a fallback |
+| Speedometer / heading | Phone positioning provides speed and direction of travel; the on-board QMI8658 assists with relative turning |
+| Music | Track title, artist, playback controls and current album art when supplied by Apple Music or the Android player |
+| Action camera | Choose a camera from Home, control recording and see its confirmed status on the navigation page |
+| Display settings | Adjust brightness on your phone and choose which secondary pages appear and in what order |
+| Animation / touch | Black-and-white logo fade in and out, connection-state transitions, swipe page changes, auto-hiding page dots, long-press PWR to power off |
+| Demo | Near Building D of the Jinan Big Data Industry Base → near Inspur headquarters; online requests and the OSM offline fallback are explicitly distinguished |
 
-## 功能详解
+## Feature details
 
-### 圆屏导航：把下一个路口看清楚
+### Round-display navigation: see the next junction clearly
 
-导航页以黑色为底，白色路线和转向提示是画面的重点。466×466 的圆形显示区域中，
-每种元素都有明确含义：
+The navigation page is black-based, with the white route and turn prompts as the focus of the
+screen. In the 466×466 round display area, every element has a definite meaning:
 
-| 画面元素 | 表达的信息 |
+| Element on screen | What it expresses |
 | --- | --- |
-| 固定车头箭头 | 当前行进位置的视觉锚点，指向屏幕前方 |
-| 白色粗线 | 当前导航路线在附近的走向 |
-| 灰色细线 | 周围道路的实际几何形状，帮助辨认路口、支路和道路关系 |
-| 灰色建筑块 | OSM 中收录的建筑轮廓，提供街区和园区参照 |
-| 左下动作图标 | 下一个路口的直行、左转、右转、掉头等动作 |
-| 动作旁的大号距离 | 距离这个动作还有多远，按距离切换 `m` / `km` |
-| 限速牌 | 已有显示结构，但真实道路限速尚未接通；缺少数据时隐藏 |
-| 底部圆弧 | 路线完成进度，颜色随当前路况状态变化 |
+| Fixed heading arrow | Visual anchor for the current position, pointing to the top of the screen |
+| Thick white line | Where the active route goes nearby |
+| Thin grey lines | The actual geometry of surrounding roads, to help identify junctions, side roads and how roads relate |
+| Grey building blocks | Building outlines recorded in OSM, as a reference for blocks and campuses |
+| Manoeuvre icon at the lower left | The action at the next junction: straight on, turn left, turn right, U-turn and so on |
+| Large distance next to the action | How far it is to that action, switching between `m` / `km` by distance |
+| Speed-limit sign | Display support exists, but live road speed limits are not connected; hidden when data is missing |
+| Arc at the bottom | Route completion progress, its colour changing with the current traffic state |
 
-例如屏幕显示右转箭头和 `300 m`，意思就是沿当前路线行驶约 300 米后右转。
-接近路口时，距离逐渐减少；通过路口后，图标和数字更新为下一项指引。
+For example, a right-turn arrow and `300 m` on screen mean that you turn right after about 300
+metres along the current route. As you approach the junction the distance counts down; once you are
+through, the icon and the number update to the next instruction.
 
-行驶和转弯时，路线、周边道路和建筑使用同一组位置、航向和缩放参数。
-车头箭头保持固定，地图在它下面平移、旋转，便于连续观察前方道路。
-圆屏聚焦当前路段，出发前的全程路线由 iPhone 的预览地图展示。
+While riding and turning, the route, the surrounding roads and the buildings use the same set of
+position, heading and zoom parameters.
+The heading arrow stays fixed while the map pans and rotates beneath it, so you can watch the road
+ahead continuously.
+The round display focuses on the current section; the whole route before departure is shown on the
+iPhone preview map.
 
-### 地点搜索与路线选择
+### Place search and route selection
 
-iPhone App 使用高德地点搜索与普通驾车路线服务。搜索时会带上手机当前位置，
-优先呈现附近、相关度较高的地点。在济南输入“奥体中心”这样的关键词即可开始检索，
-也可以输入带城市名的外地地点。
-当前是普通驾车路线，不保证避开摩托车禁限行道路。
+The iPhone app uses AMap place search and the standard driving route service. Searches carry the
+phone's current position and prefer nearby, more relevant places. In Jinan you can start a search
+with a keyword such as "Olympic Sports Center", and you can also enter a place elsewhere together
+with its city name.
+These are standard driving routes and do not guarantee avoidance of motorcycle-restricted roads.
 
-搜索与选路流程包括：
+Search and route selection work like this:
 
-- 输入至少两个字开始搜索，连续输入时合并请求，按最新关键词更新结果。
-- 搜索结果显示地点名称、地址或所在区域；有当前位置时可展示距离。
-- 选择地点后保存到最近地点列表，按使用顺序保留 **8 条**，重启 App 后继续保留。
-- 点击最近地点可重新规划前往该处的路线，也可以一键清空历史。
-- 规划前刷新起点位置，再向网关请求候选路线。
-- 按高德实际返回结果提供 **最多 3 条路线**，以推荐路线、备选路线展示。
+- Typing at least two characters starts a search; consecutive typing merges requests and the results
+  update to the latest keyword.
+- Search results show the place name, the address or the area it is in; the distance can be shown
+  when a current position is available.
+- Selecting a place saves it to a recent-places list, kept in order of use up to **8 entries** and
+  retained after the app restarts.
+- Tapping a recent place plans a route there again, and the history can be cleared in one action.
+- The origin position is refreshed before planning, and candidate routes are then requested from the
+  gateway.
+- **Up to 3 routes** are offered, following what AMap actually returns, shown as a recommended route
+  and alternative routes.
 
-路线确认页会显示起点、终点和整条路线。选中的路线高亮，其余候选以浅色显示。
-下方卡片列出各条路线的距离、预计时间和分段路况摘要，例如“路况顺畅”“部分路段缓行”。
-点击卡片切换方案，确认后再点击“开始导航”。
+The route confirmation page shows the origin, the destination and the whole route. The selected
+route is highlighted and the other candidates are drawn in lighter colours.
+The cards below list each route's distance, estimated time and a per-segment traffic summary, such
+as "traffic flowing" or "slower on part of the route".
+Tapping a card switches plan; confirm and then tap "Start navigation".
 
-开始时会将选中的路线交给导航核心；如果预览后起点已经明显移动，程序会从当前位置
-重新规划。路线确认与真机显示的一致性是当前持续回归测试的项目之一。
+Starting hands the selected route to the navigation core; if the origin has moved noticeably since
+the preview, the app replans from the current position. Agreement between the route confirmation
+and what the real hardware displays is one of the items under continuous regression testing.
 
-### 行驶中的导航更新
+### Navigation updates while riding
 
-导航核心根据连续定位更新路线进度、下一动作距离、剩余路程和预计剩余时间。
-手机导航页同时显示目的地、圆屏连接状态、定位状态与当前路况。
+The navigation core updates route progress, the distance to the next action, the remaining distance
+and the estimated time left, from continuous positioning.
+The phone's navigation page also shows the destination, the round-display connection state, the
+positioning state and the current traffic conditions.
 
-偏航判断结合偏离距离与连续定位确认。满足条件后，App 发起重新规划，
-取得新路线后将指引同步给圆屏。路况通过周期请求刷新；核心默认配置约每 60 秒
-发起一次更新，实际请求节奏还受网络状态、重试和服务配额影响。
-当前路线仍以白线显示，按路段着色及未知、过期路况的呈现仍在完善。
-红绿灯倒计时和可信的当前道路限速数据尚未接通。
+Off-route detection combines the deviation distance with confirmation from consecutive fixes. Once
+the conditions are met the app replans and syncs the guidance to the round display when the new
+route arrives. Traffic conditions refresh on a periodic request; the core defaults to roughly one
+update every 60 seconds, and the actual request cadence also depends on network conditions, retries
+and service quota.
+The route is still drawn in white; per-segment colouring and the display of unknown or stale traffic data remain in progress.
+Traffic-light countdown and trustworthy current-road speed-limit data are not connected.
 
-定位质量、请求编号、路线版本都参与状态更新。手机保留当前导航状态，
-圆屏重新完成连接和协议握手后，程序会尝试补发最新路线与显示数据。
-后台连接和跨城路线的验证进展集中记录在[开发进度](#开发进度)。
+Positioning quality, request IDs and route versions all take part in state updates. The phone keeps
+the current navigation state, and after the round display reconnects and completes the protocol
+handshake the app tries to resend the latest route and display data.
+Progress on verifying background connections and cross-city routes is collected under
+[Development status](#development-status).
 
-### 在线周边地图与离线下载
+### Online surrounding maps and offline downloads
 
-背景小地图使用 OpenStreetMap / Protomaps 道路和建筑数据。配置可用网关后，
-导航默认按当前位置在线加载周边底图，保存已访问区域；网络不可用时复用本地数据。
-底图已经不限于随包的济南数据，但能否下载及当地道路、建筑完整程度取决于数据源与网络。
+The background mini-map uses OpenStreetMap / Protomaps roads and buildings. With a working gateway
+configured, navigation loads surrounding maps online by default and saves visited areas; local data
+is reused when the network is unavailable. Maps are no longer limited to the bundled Jinan data,
+but download availability and local road/building coverage depend on the source and the network.
 
-在 iPhone 首页点「离线地图」（也可从「设置」进入）：
+Tap "离线地图" (Offline maps) on the iPhone home screen (also available under Settings):
 
-- 「下载城市地图」可搜索城市或区县，预览范围后下载；范围较大时建议先选区县。
-- 选好路线后，可「下载这条路线周边」，保存沿途约一公里范围的底图。
-- 下载可以暂停、继续和删除；自动缓存最多 128 MB，手动下载最多 512 MB，共用瓦片只保存一份。
-- 离线底图不包含实时路况；搜索地点、规划新路线和联网重算仍需要网络。
+- "下载城市地图" (Download City Map) searches cities or districts and previews the area before downloading; start with a district for large areas.
+- After selecting a route, "下载这条路线周边" (Download This Route's Surroundings) saves a corridor of approximately one kilometre around it.
+- Downloads can be paused, resumed and removed; automatic cache is limited to 128 MB and manual downloads to 512 MB, with shared tiles stored once.
+- Offline background maps do not include live traffic; place search, new route planning and online rerouting still need a network connection.
 
-原有济南 SQLite 地图库仍随 App 提供，作为覆盖区域内的本地兜底：
+The original Jinan SQLite database remains bundled with the app as a local fallback within its coverage:
 
-| 当前内置数据包 | 数量 |
+| Currently bundled data set | Count |
 | --- | ---: |
-| 文件体积 | 9.73 MiB |
-| 道路折线 | 47,468 条 |
-| 道路节点 | 266,985 个 |
-| 建筑轮廓 | 26,702 个 |
-| 建筑节点 | 148,140 个 |
+| File size | 9.73 MiB |
+| Road polylines | 47,468 |
+| Road vertices | 266,985 |
+| Building outlines | 26,702 |
+| Building vertices | 148,140 |
 
-导航时，手机从在线瓦片、已保存地图或可用的济南兜底数据中筛选当前位置周围约 500 米
-的道路和建筑，再通过 BLE 发给圆屏。查询窗口随位置滚动，圆屏不保存整座城市地图。
+During navigation the phone selects roads and buildings within roughly 500 metres of its position
+from online tiles, saved maps or the available Jinan fallback, then sends them to the display over
+BLE. The query window moves with the position; the display does not store the complete city map.
 
-目前单个显示窗口最多容纳 24 条背景道路、192 个道路点，以及 16 个建筑、128 个建筑点。
-这种分工让手机保存完整区域数据，圆屏负责绘制当前视野。地图密度取决于当地 OSM
-收录情况、要素筛选策略和窗口容量；建筑覆盖较完整的区域会有更丰富的街区细节。
+A single display window currently holds at most 24 background roads with 192 road points, and 16
+buildings with 128 building points.
+This division of labour lets the phone keep the complete area data while the round display draws the
+current view. Map density depends on local OSM coverage, the feature-filtering strategy and window
+capacity; areas with more complete building coverage show richer block detail.
 
-路线规划与路况由在线高德服务提供，圆屏灰色环境图层来自 OSM / Protomaps，
-手机全程预览底图由 Apple 地图提供。它们是不同数据层，离线下载不等于离线导航。
-长期部署需准备稳定、获准使用的数据源，保留 OSM 署名与许可入口。
-地图下载流程见[九月更新](docs/UPDATES_2026-09-16.md)，原有数据库格式和重建工具见
-[离线地图说明](shared/offline_map/README.md)。
+Route planning and traffic come from online AMap services, the display's grey context layer comes
+from OSM / Protomaps, and Apple Maps supplies the phone's whole-route preview background. These
+are separate data layers; downloading a background map does not provide offline navigation.
+Long-term deployments need stable data sources with appropriate usage permission, retaining OSM
+attribution and licence links. See the [September map update](docs/UPDATES_2026-09-16.en.md) for the new
+flow and the [offline map notes](shared/offline_map/README.en.md) for the original database format
+and rebuild tools.
 
-### 马表与航向页
+### Speedometer and heading pages
 
-马表页以大号数字显示当前速度，单位为 `km/h`，外圈刻度和圆弧随速度变化。
-页面围绕实时速度设计，适合在圆屏上快速读取。
+The speedometer page shows the current speed as a large number in `km/h`, with an outer scale and an
+arc that change with speed.
+The page is designed around live speed and is meant to be read quickly on the round display.
 
-航向页显示角度、方位字母、旋转刻度和当前速度。手机定位提供行驶方向，
-圆屏上的 QMI8658 六轴传感器提供短时角速度，用于补偿转动过程中的显示变化。
+The heading page shows the angle, the compass letter, a rotating scale and the current speed. Phone
+positioning provides the direction of travel, and the QMI8658 six-axis sensor on the round display
+provides short-term angular rate to compensate the displayed changes while turning.
 
-手机放在包里时，行驶方向取自位置运动产生的 `CLLocation.course`；
-圆屏的相对转角取自设备自身陀螺仪。低速或静止时冻结不可靠的航向变化并抑制残余速度，
-恢复行驶后再由定位航向逐渐校正。静止绝对北向属于后续磁力计扩展的范围。
+With the phone in a bag, the direction of travel comes from `CLLocation.course` produced by
+movement; the relative rotation on the round display comes from the device's own gyroscope. At low
+speed or at rest, unreliable heading changes are frozen and residual speed is suppressed; the
+positioning heading gradually corrects it once you are moving again. An absolute north reference at rest is part of a
+later magnetometer extension.
 
-### Apple Music 控制
+### Apple Music control
 
-音乐页通过 iPhone 的系统音乐播放器控制 Apple Music，显示音乐来源、曲目标题、
-歌手和播放状态。圆屏提供上一首、播放/暂停、下一首三个操作按钮。
+The music page controls Apple Music through the iPhone's system music player, showing the music
+source, the track title, the artist and the playback state. The round display offers three buttons:
+previous track, play/pause and next track.
 
-首次使用时，在 iPhone 上授权媒体资料库访问，并在 Apple Music 中准备好播放队列。
-触摸圆屏按钮后，命令经 BLE 发送到手机；播放器处理动作后，最新曲目与状态再回传圆屏。
-手机授权状态和播放器状态决定音乐功能的可用情况。
+On first use, grant media library access on the iPhone and prepare a playback queue in Apple Music.
+Touching a button on the round display sends the command to the phone over BLE; after the player
+handles the action, the latest track and state are sent back to the round display. The phone's
+authorisation state and the player state determine whether the music feature is available.
 
-声音继续沿用 iPhone 当前的音频输出，例如头盔蓝牙耳机。圆屏承担显示与遥控，
-适合与手机现有的音乐播放方式搭配使用。
+Audio keeps using the iPhone's current output, for example a helmet Bluetooth headset. The round
+display takes on display and remote control, which suits it to working alongside however you
+already play music from the phone.
 
-### 开机、连接与触摸交互
+### Boot, connection and touch interaction
 
-上电后先显示黑白 `Glimpse` Logo，经过淡入、停留和淡出进入连接界面。
-面板在纯黑首帧准备好后点亮，减少启动闪白。
+On power-up a black-and-white `Glimpse` logo appears first, fading in, holding and fading out into
+the connection screen.
+The panel lights up once a pure black first frame is ready, which reduces the startup flash.
 
 ```text
-开机 Logo → 准备连接 / 连接中 → 绿色连接成功 → 准备出发 → 导航画面
+boot logo → ready to connect / connecting → green connected → ready to ride → navigation screen
 ```
 
-等待手机时，圆屏与手机图标之间的三个点静止。建立连接时，三个点依次亮起。协议握手完成后，绿色成功状态停留约 0.9 秒，
-再进入准备出发页，提示到手机选择目的地。开始规划与取得路线时，页面继续随状态切换。
+Three still dots link the display and phone icons while the screen waits for Glimpse. The dots light up in sequence as the connection is established. Once the protocol handshake completes, the green success state holds for about 0.9 seconds before the ready-to-ride
+page, which prompts you to choose a destination on the phone. The page keeps switching with state
+as planning starts and the route arrives.
 
-- 左右滑动切换导航、马表、航向、音乐页面；音乐页按手机能力开放。
-- 底部指示点用于识别当前页面，停留五秒后自动隐藏。
-- 触摸或换页后，指示点重新出现。
-- 侧面 PWR 按住约三秒，显示关机画面并向 AXP2101 请求关机；USB 供电场景还有深睡处理。
+- Swipe left and right to switch between the navigation, speedometer, heading and music pages; the
+  music page is available according to the phone's capabilities.
+- Dots at the bottom identify the current page and hide automatically after five seconds.
+- The dots reappear after a touch or a page change.
+- Holding the side PWR button for about three seconds shows the power-off screen and requests
+  shutdown from the AXP2101; the USB-powered case also has deep-sleep handling.
 
-### 演示导航
+### Demo navigation
 
-App 在“设置”中提供“演示导航”入口，使用以下公共地点作为固定演示场景：
+The app offers a "Demo navigation" entry under Settings that uses the following public places as a fixed
+demo scenario:
 
-**济南大数据产业基地 D 栋附近 → 浪潮集团总部附近。**
+**Near Building D of the Jinan Big Data Industry Base → near Inspur Group headquarters.**
 
-联网演示优先请求当次高德路线，再沿返回的路线几何连续生成模拟位置。
-离线回退使用随仓库提供的 OSM 路线，经过园区车道、新泺大街、崇华路和浪潮路，
-全长约 1.49 公里。演示位置同样经过导航核心、BLE 协议和圆屏 UI。
+The online demo first requests a live AMap route and then generates simulated positions continuously
+along the returned route geometry.
+The offline fallback uses an OSM route provided with the repository, running through campus lanes,
+Xinluo Avenue, Chonghua Road and Inspur Road for about 1.49 kilometres in total. Demo positions also
+pass through the navigation core, the BLE protocol and the round-display UI.
 
-坐在桌前即可观察动作图标与距离的对应关系、地图滚动、转弯旋转、周边灰路与建筑，
-也能检查连接状态切换和页面排版。Web 工具提供同源界面的浏览器预览。
-演示数据的道路来源、生成方式和 OSM 署名见[演示夹具说明](shared/demo_fixture/README.md)。
+Sitting at a desk you can watch how the manoeuvre icons correspond to the distances, the map
+scrolling, rotation while turning, the surrounding grey roads and buildings, and you can also check
+connection-state transitions and page layout. The web tool provides a browser preview of the same
+UI.
+For where the demo roads come from, how the data is generated and the OSM attribution see the
+[demo fixture notes](shared/demo_fixture/README.en.md).
 
-## 使用流程
+## Using it
 
-完成首次安装和配置后，一次导航按下面的顺序操作：
+After the first install and configuration, a navigation session goes in this order:
 
-1. 给圆屏上电，在 iPhone 上打开 Glimpse。
-2. 查看连接状态；首次配对时按 iOS 提示完成蓝牙配对和权限授权。
-3. 输入目的地，或者从最近地点中选择一个终点。
-4. 在全程地图中查看路线，比较候选卡片的距离、用时与路况。
-5. 选择路线并点击“开始导航”，手机开始更新位置，圆屏显示当前路段和下一动作。
-6. 停车时可滑动查看马表、航向和音乐页面，按需切歌。
-7. 到达后查看到达状态，在手机上结束导航；收车时长按圆屏 PWR 关机。
+1. Power on the round display and open Glimpse on the iPhone.
+2. Check the connection state; on first pairing follow the iOS prompts to complete Bluetooth pairing
+   and grant permissions.
+3. Enter a destination, or choose a destination from recent places.
+4. Look at the route on the whole-route map and compare the candidate cards by distance, duration
+   and traffic conditions.
+5. Select a route and tap "Start navigation"; the phone starts updating position and the round
+   display shows the current section and the next action.
+6. When stopped you can swipe through the speedometer, heading and music pages and change tracks as
+   needed.
+7. On arrival check the arrival state and end navigation on the phone; when putting the bike away,
+   hold PWR on the round display to power it off.
 
-iPhone 提供网络和定位，圆屏通过 BLE 连接手机。当前后台连接可靠性仍在验证中，
-请先在安全静止环境完成锁屏、恢复连接和状态同步测试。
-调试及操作请停车后进行，行驶时请结合成熟导航软件核对路线。
+The iPhone provides network access and positioning, and the round display connects to the phone over
+BLE. Background connection reliability is still being verified, so first complete screen lock,
+connection recovery and state sync tests in a safe, stationary setting.
+Do your debugging and screen interaction while stopped, and while riding cross-check the route
+against a mature navigation app.
 
-## 硬件与开发环境
+## Hardware and development environment
 
-### 终端硬件
+### Device hardware
 
-| 项目 | 当前适配 |
+| Item | Currently supported |
 | --- | --- |
-| 开发板 | Waveshare ESP32-S3-Touch-AMOLED-1.75C |
-| 主控 | ESP32-S3 |
-| 存储 | 32 MB Flash、8 MB PSRAM |
-| 显示 | 1.75 英寸圆形 AMOLED，466×466 |
-| 显示驱动 | CO5300，QSPI，RGB565 |
-| 触摸 | CST9217 电容触摸 |
-| 运动传感器 | QMI8658 六轴 IMU |
-| 电源管理 | AXP2101，USB-C / 配套锂电池 |
-| 手机连接 | BLE，自定义导航 GATT 服务 |
+| Development board | Waveshare ESP32-S3-Touch-AMOLED-1.75C |
+| MCU | ESP32-S3 |
+| Storage | 32 MB Flash, 8 MB PSRAM |
+| Display | 1.75-inch round AMOLED, 466×466 |
+| Display driver | CO5300, QSPI, RGB565 |
+| Touch | CST9217 capacitive touch |
+| Motion sensor | QMI8658 six-axis IMU |
+| Power management | AXP2101, USB-C / matching lithium battery |
+| Phone connection | BLE, custom navigation GATT service |
 
-准备一条支持数据传输的 USB-C 线。使用电池时，按微雪对 **1.75C** 的规格、
-插头和极性要求选择。刷写前请核对完整板型；板级连接与固件步骤见
-[ESP32 说明](platforms/esp32/README.md)。
+Prepare a USB-C cable that supports data transfer. When using a battery, choose one according to
+Waveshare's specification, connector and polarity requirements for the **1.75C**. Check the complete
+board model before flashing; board-level connections and firmware steps are in the
+[ESP32 notes](platforms/esp32/README.en.md).
 
-### 软件工具
+### Software tools
 
-| 用途 | 环境 |
+| Purpose | Environment |
 | --- | --- |
-| iPhone App | iOS 17+；Mac、Xcode 16+ / Swift 6 工具链、XcodeGen |
-| 圆屏固件 | ESP-IDF **5.5.5**，Waveshare BSP **3.0.0** |
-| 共享 UI | LVGL **9.5.0 对应固定提交** |
-| 路线网关 | Node.js 20+；建议 Node.js 24+ 运行本文配置示例 |
-| C++ 测试 | CMake、支持 C++17 的编译器 |
-| Web 预览 | Emscripten、CMake、HTTP 静态服务器 |
-| 地图重建 | Node.js 24+、osmium-tool、jq |
+| iPhone app | iOS 17+; Mac, Xcode 16+ / Swift 6 toolchain, XcodeGen |
+| Round-display firmware | ESP-IDF **5.5.5**, Waveshare BSP **3.0.0** |
+| Shared UI | LVGL at the **pinned commit for 9.5.0** |
+| Route gateway | Node.js 20+; Node.js 24+ recommended to run the configuration examples in this document |
+| C++ tests | CMake, a compiler with C++17 support |
+| Web preview | Emscripten, CMake, an HTTP static server |
+| Map rebuild | Node.js 24+, osmium-tool, jq |
 
-真实导航需要配置自己的高德 Key、HTTPS 网关和 Apple 开发者签名。
+Live navigation requires configuring your own AMap key, HTTPS gateway and Apple developer signature.
 
-## 安装与配置
+## Installation and configuration
 
-### 1. 获取源码
+### 1. Get the source
 
 ```sh
 git clone --recurse-submodules https://github.com/mx3353672833-debug/moto-gps-waveshare.git
 cd moto-gps-waveshare
 ```
 
-上述命令会同时获取固定版本的 LVGL。使用 GitHub 的 Download ZIP 时，
-还需将 LVGL 提交 `85aa60d18b3d5e5588d7b247abf90198f07c8a63` 的源码放入 `third_party/lvgl/`。
+That command also fetches the pinned version of LVGL. When using GitHub's Download ZIP, you must
+additionally put the source of LVGL commit `85aa60d18b3d5e5588d7b247abf90198f07c8a63` into
+`third_party/lvgl/`.
 
-下面的命令均以仓库根目录为起点。
+The commands below all start from the repository root.
 
-### 2. 配置路线网关
+### 2. Configure the route gateway
 
-也可以选择新增的 [Cloudflare Workers + R2 部署](backend/cloudflare/README.md)，无需维护 Node 服务器。下面仍是原有服务器方案。
+You can also use the new [Cloudflare Workers + R2 deployment](backend/cloudflare/README.en.md) without maintaining a Node server. The original server option follows below.
 
-网关将 App 的搜索和路线请求转换为高德 Web 服务请求，再返回统一格式的导航数据。
-高德 Key 保存在服务端环境变量中。
+The gateway turns the app's search and route requests into AMap Web Service requests and returns
+navigation data in a unified format.
+The AMap key is held in a server-side environment variable.
 
-先运行后端自动测试，再创建自己的配置文件：
+Run the backend's automated tests first, then create your own configuration file:
 
 ```sh
 npm ci --prefix backend
@@ -314,167 +435,192 @@ npm --prefix backend test
 cp backend/.env.example backend/.env
 ```
 
-编辑 `backend/.env`：
+Edit `backend/.env`:
 
-| 配置项 | 填写内容 |
+| Setting | What to fill in |
 | --- | --- |
-| `MOTO_PROVIDER` | 真实导航填写 `amap`；本地协议测试用 `fixture`；待配置服务用 `disabled` |
-| `AMAP_WEB_SERVICE_KEY` | 自己申请的高德 Web 服务 Key |
-| `PORT` | 后端监听端口，默认 `8787` |
-| `WEB_ORIGIN` | 使用 Web 工具时填写网页的实际 Origin |
-| `MOTO_MAP_PMTILES_URL` | `auto` 选择兼容的 Protomaps 构建；也可指定自己的 HTTPS PMTiles 地址，`disabled` 关闭在线底图 |
-| `MOTO_MAP_CACHE_DIR` | 地图缓存目录，默认 `.cache/map-tiles` |
-| `MOTO_MAP_CACHE_MAX_BYTES` | 服务端缓存字节上限，默认 `1073741824` |
+| `MOTO_PROVIDER` | `amap` for live navigation; `fixture` for local protocol tests; `disabled` for a service not configured yet |
+| `AMAP_WEB_SERVICE_KEY` | The AMap Web Service key you applied for yourself |
+| `PORT` | Port the backend listens on, `8787` by default |
+| `WEB_ORIGIN` | The web page's actual origin when you use the web tool |
+| `MOTO_MAP_PMTILES_URL` | `auto` selects a compatible Protomaps build; alternatively set your own HTTPS PMTiles URL, or `disabled` to turn online maps off |
+| `MOTO_MAP_CACHE_DIR` | Map cache directory, `.cache/map-tiles` by default |
+| `MOTO_MAP_CACHE_MAX_BYTES` | Server cache size limit in bytes, `1073741824` by default |
 
-用 Node.js 24+ 显式加载配置并启动：
+Start it with Node.js 24+, loading the configuration explicitly:
 
 ```sh
 node --env-file=backend/.env backend/src/server.js
 ```
 
-服务默认监听 `127.0.0.1:8787`。部署时，用自己的 HTTPS 反向代理把
-`/moto-gps/api/` 转发到这个服务，供手机访问。
-检查 `/healthz` 中的 `provider` 为 `amap`、`ready_for_live_navigation` 为 `true`，
-再完成一次真实地点搜索与路线请求，确认账号权限、配额和网络。
+The service listens on `127.0.0.1:8787` by default. When deploying, forward `/moto-gps/api/` to this
+service with your own HTTPS reverse proxy so the phone can reach it.
+Check that `provider` in `/healthz` is `amap` and `ready_for_live_navigation` is `true`, then
+complete one real place search and route request to confirm account permissions, quota and network.
 
-对公网部署时，请配置访问控制、TLS、配额限制和日志脱敏。
-完整 API 与部署说明见[路线网关文档](backend/README.md)。
+For deployment to the public internet, configure access control, TLS, quota limits and log
+redaction.
+The complete API and deployment details are in the
+[route gateway documentation](backend/README.en.md).
 
-### 3. 构建并安装 iPhone App
+### 3. Build and install the iPhone app
 
-也可以直接下载 IPA，在 App 中填写网关地址，无需自己用 Mac 编译：[IPA 安装说明](docs/IOS_SIDELOAD.md)。
+You can also download an IPA and enter the gateway address inside the app without compiling on a Mac: [IPA installation guide](docs/IOS_SIDELOAD.en.md).
 
-编辑 `platforms/ios/project.yml`，设置：
+Edit `platforms/ios/project.yml` and set:
 
-- `MOTOGPSGatewayBaseURL`：自己的 HTTPS 网关地址，例如 `https://YOUR-DOMAIN/moto-gps/api/`。
-- `PRODUCT_BUNDLE_IDENTIFIER`：自己可用的唯一标识；App 与两个测试目标分别设置。
-- `DEVELOPMENT_TEAM`：自己的签名团队，也可以在 Xcode 中选择。
+- `MOTOGPSGatewayBaseURL`: your own HTTPS gateway address, for example `https://YOUR-DOMAIN/moto-gps/api/`.
+- `PRODUCT_BUNDLE_IDENTIFIER`: a unique identifier you can use; set it separately for the app and the two test targets.
+- `DEVELOPMENT_TEAM`: your own signing team, or choose it in Xcode.
 
-App 默认网关为示例地址 `https://example.invalid/moto-gps/api/`，使用前替换成自己的服务。
-配置来源是 `project.yml`，XcodeGen 会据此更新工程与 `Info.plist`。
+The app's default gateway is the example address `https://example.invalid/moto-gps/api/`, which you
+replace with your own service before use.
+The configuration source is `project.yml`, and XcodeGen updates the project and `Info.plist` from it.
 
 ```sh
 (cd platforms/ios && xcodegen generate)
 open platforms/ios/MotoGPS.xcodeproj
 ```
 
-连接并信任自己的 iPhone，按 Xcode 提示启用开发者模式，选择 MotoGPS scheme、
-自己的设备和签名团队，再点击 Run 安装。
-首次运行按提示允许定位、精确位置、蓝牙及所需媒体权限。
-详细步骤和签名说明见[iOS 文档](platforms/ios/README.md)。
+Connect and trust your iPhone, enable developer mode when Xcode prompts, select the MotoGPS scheme,
+your own device and signing team, then click Run to install.
+On first run, allow location, precise location, Bluetooth and the required media permissions when
+prompted. Detailed steps and signing notes are in the [iOS documentation](platforms/ios/README.en.md).
 
-### 4. 构建并刷入圆屏
+### 4. Build and flash the round display
 
-安装、激活 ESP-IDF 5.5.5 环境后执行：
+After installing and activating the ESP-IDF 5.5.5 environment, run:
 
 ```sh
 idf.py -C platforms/esp32 set-target esp32s3
 idf.py -C platforms/esp32 build
 ```
 
-构建会获取固定依赖，在 `platforms/esp32/build/` 生成应用、bootloader 和分区表。
-首次刷写前，按[固件文档的备份步骤](platforms/esp32/README.md#备份和刷写)
-核对型号、Flash 容量和安全状态，保存原厂完整备份。
+The build fetches the pinned dependencies and produces the application, bootloader and partition
+table in `platforms/esp32/build/`.
+Before flashing for the first time, follow the
+[firmware documentation's backup steps](platforms/esp32/README.en.md#backup-and-flashing) to check
+the model, Flash size and security state, and save a complete factory backup.
 
-确认备份完成并接受替换原厂应用后，将 `PORT` 换成实际 USB 串口：
+Once you have confirmed the backup is complete and accept replacing the factory application,
+replace `PORT` with the actual USB serial port:
 
 ```sh
 idf.py -C platforms/esp32 -p PORT flash monitor
 ```
 
-设备启动后以 `Glimpse` 广播。打开 iPhone App 完成配对与握手，
-圆屏进入准备出发页后，即可按照上面的使用流程选择路线。
+The device advertises as `Glimpse` after it boots. Open the iPhone app to complete pairing and the
+handshake, and once the round display reaches the ready-to-ride page you can choose a route
+following the usage flow above.
 
-### 5. 在浏览器预览界面
+### 5. Preview the UI in a browser
 
-安装并激活 Emscripten 后，构建共享 LVGL WebAssembly 运行时：
+After installing and activating Emscripten, build the shared LVGL WebAssembly runtime:
 
 ```sh
 ./scripts/build_web.sh
 python3 -m http.server 4173 --directory .
 ```
 
-浏览器打开：
+Open in a browser:
 
 ```text
 http://127.0.0.1:4173/platforms/web/shell/index.html?demo=1
 ```
 
-也可以分别预览连接状态，把查询参数改为 `?deviceState=connecting`、
-`?deviceState=success`、`?deviceState=ready` 或 `?deviceState=planning`。
-这些状态使用共享 LVGL 界面渲染，适合开发时检查动画和排版。
+You can also preview the connection states individually by changing the query parameter to
+`?deviceState=connecting`, `?deviceState=success`, `?deviceState=ready` or `?deviceState=planning`.
+These states render with the shared LVGL UI, which makes them useful for checking animations and
+layout during development.
 
-查看和调试界面可用 [Web 调试工具](platforms/web/shell/README.md)，使用时保持网页前台亮屏。
-线上调试入口是 [/moto-gps/ride.html](https://maler.top/moto-gps/ride.html)；
-[Glimpse 官网](https://maler.top/) 位于域名首页，网站本身不开源。
-手机后台定位和 BLE 连接由 iOS App 负责，当前验证进度见[已知问题](docs/KNOWN_ISSUES.md)。
+The [web debugging tool](platforms/web/shell/README.en.md) is available for viewing and debugging
+the UI; keep the page in the foreground with the screen on while using it.
+The hosted debugging entry is [/moto-gps/ride.html](https://maler.top/moto-gps/ride.html);
+The [Glimpse website](https://maler.top/) is at the domain root. The website itself is not open source.
+Background positioning and the BLE connection on the phone are handled by the iOS app, and the
+current verification progress is in [Known issues](docs/KNOWN_ISSUES.en.md).
 
-## 实现方式
+## How it works
 
-iPhone 负责位置、完整路线、地图下载与缓存，ESP32 负责接收显示状态、处理本机运动输入、
-绘制圆屏和回传触摸命令。后端负责高德服务调用、Protomaps 数据读取、格式转换与缓存。
-
-```text
-高德 Web 服务 ───────┐
-OSM / Protomaps ─────┴→ HTTPS 网关与缓存 ←→ iPhone App
-                                      │
-                Core Location + 共享导航核心 + 在线 / 离线地图查询
-                                      │ BLE
-                                      ▼
-                   ESP32 接收状态 + QMI8658 相对转向
-                                      │
-                           NavPresenter → LVGL → 圆屏
-
-圆屏触摸 / 音乐操作 ─────── BLE ───────→ iPhone
-```
-
-### 共享导航与界面
-
-路线进度、偏航状态和显示数据结构放在共享 C++ 模块中。iOS 通过 Objective-C++ 桥接调用
-导航核心；Web 和 ESP32 共同编译 `NavPresenter` 与 LVGL UI。
-调整圆屏布局、动作图标或地图绘制时，可以先用 Web 观察，再在实机验证。
-
-完整路线保存在手机端，圆屏接收当前视野所需的路线几何与周边环境窗口。
-请求位置使用 WGS84，导航几何统一为 GCJ-02；地图预览按平台坐标要求进行转换。
-相关约定见[架构说明](docs/ARCHITECTURE.md)和[路线协议](shared/protocol/README.md)。
-
-### BLE 数据与连接
-
-设备以 GATT peripheral 工作，iPhone 作为 central 连接。
-协议包含连接状态、心跳、导航快照、路线几何、路况、道路/建筑窗口、媒体状态和设备命令。
-
-传输层实现分片重组、CRC 校验、消息序号、会话隔离、控制命令 ACK 与超时重试。
-手机到圆屏的导航快照最高按 5 Hz 调度，位置和转向动画由终端进一步插值。
-配对采用加密 BLE 连接与 bonding；连接恢复仍在持续测试。
-心跳只发送当前应用会话的已用时间，不发送手机系统启动时长。
-GATT UUID、字节格式与黄金测试数据见[BLE 协议](shared/protocol/ble-navigation-v1.md)。
-
-### 显示与流畅度
-
-固件使用 PSRAM 绘图缓冲与直接 DMA，让 LVGL 绘制和 QSPI 传输衔接。
-CO5300 的 TE 信号用于帧首同步，地图、插值和渲染任务按 25 ms 的目标节拍协调。
-实际帧率、快速转向时的撕裂感和持续运行功耗，仍以实机测量与观察为准。
-
-## 源码结构
+The iPhone holds the position, complete route, map downloads and cache, while the ESP32 receives
+display state, handles local motion input, draws the round display and returns touch commands. The
+backend handles AMap service calls, Protomaps reads, format conversion and caching.
 
 ```text
-platforms/ios       iPhone 定位、路线预览、BLE、Apple Music、在线 / 离线地图
-backend            Node.js 高德服务与 Protomaps 地图网关、缓存（Key 只在服务端）
-platforms/esp32     Waveshare 板级适配、BLE、QMI8658、显示与电源
-shared             共享导航核心、协议、LVGL UI、OSM 演示及地图数据
-platforms/web      LVGL / Wasm 调试外壳
-tests              C++ 原生测试
-scripts            Web 构建、字体与 OSM 地图工具
+AMap Web Service ────┐
+OSM / Protomaps ─────┴→ HTTPS gateway and cache ←→ iPhone app
+                                       │
+            Core Location + shared navigation core + online / offline maps
+                                       │ BLE
+                                       ▼
+               ESP32 receives state + QMI8658 relative turning
+                                       │
+                        NavPresenter → LVGL → round display
+
+round-display touch / music controls ───── BLE ─────→ iPhone
 ```
 
-详见 [架构与数据边界](docs/ARCHITECTURE.md)、[测试方式](docs/TESTING.md)、
-[已知问题](docs/KNOWN_ISSUES.md)、[第三方许可证](THIRD_PARTY_NOTICES.md)。
+### Shared navigation and UI
 
-## 开发与测试
+Route progress, off-route state and display data structures live in shared C++ modules. iOS calls
+the navigation core through an Objective-C++ bridge; web and ESP32 compile `NavPresenter` and the
+LVGL UI together.
+When you adjust the round-display layout, the manoeuvre icons or the map drawing, you can observe
+the result on the web first and then verify it on real hardware.
 
-### 运行自动测试
+The complete route is kept on the phone, and the round display receives the route geometry and the
+surrounding context window needed for the current view.
+Request positions use WGS84 and navigation geometry is unified as GCJ-02; the map preview converts
+coordinates according to each platform's requirements.
+The relevant conventions are in the [architecture notes](docs/ARCHITECTURE.en.md) and the
+[route protocol](shared/protocol/README.en.md).
 
-在仓库根目录执行：
+### BLE data and connection
+
+The device works as a GATT peripheral and the iPhone connects as the central.
+The protocol covers connection state, heartbeat, navigation snapshots, route geometry, traffic
+conditions, road / building windows, media state and device commands.
+
+The transport layer implements fragmentation and reassembly, CRC checks, message sequence numbers,
+session isolation, ACKs for control commands and retries on timeout.
+Navigation snapshots from the phone to the round display are scheduled at up to 5 Hz, and the
+terminal interpolates position and turning animation further.
+Pairing uses an encrypted BLE connection with bonding; connection recovery is still under continuous
+testing.
+Heartbeats send only the elapsed time of the current app session, not the phone's system uptime.
+GATT UUIDs, byte formats and golden fixtures are in the
+[BLE protocol](shared/protocol/ble-navigation-v1.en.md).
+
+### Display and smoothness
+
+The firmware uses PSRAM draw buffers and direct DMA, so that LVGL drawing and QSPI transfer
+follow on from each other.
+The CO5300's TE signal is used to synchronise the start of frames, and the map, interpolation and
+rendering tasks are coordinated on a 25 ms target tick.
+The actual frame rate, tearing during fast turns and power draw over a long run are still judged by
+measurement and observation on real hardware.
+
+## Source layout
+
+```text
+platforms/ios      iPhone positioning, route preview, BLE, Apple Music, online / offline maps
+backend            Node.js AMap and Protomaps gateway, cache (the key stays on the server)
+platforms/esp32    Waveshare board support, BLE, QMI8658, display and power
+shared             shared navigation core, protocol, LVGL UI, OSM demo and map data
+platforms/web      LVGL / Wasm debugging shell
+tests              native C++ tests
+scripts            web build, font and OSM map tools
+```
+
+See [Architecture and data boundaries](docs/ARCHITECTURE.en.md), [Testing](docs/TESTING.en.md),
+[Known issues](docs/KNOWN_ISSUES.en.md) and
+[Third-party notices](THIRD_PARTY_NOTICES.en.md) for details.
+
+## Development and testing
+
+### Run the automated tests
+
+From the repository root:
 
 ```sh
 cmake -S . -B build/native -DMOTO_BUILD_WEB=OFF -DMOTO_BUILD_TESTS=ON
@@ -489,61 +635,73 @@ node scripts/generate_jinan_demo_fixture.mjs --check
 node scripts/offline_map/validate_jinan_sqlite.mjs
 ```
 
-2026-09-16 本轮通过 9 组 C++ 原生测试、60 项后端测试、12 项 Swift 核心测试，
-并有 13 项 BLE 策略测试通过记录；演示夹具一致性与地图数据库完整性检查通过。
-这些结果验证代码和数据路径，不代表真实道路、长时间锁屏或续航验收完成。
-本轮范围见[近期更新](docs/UPDATES_2026-11-30.md)；首次公开快照的历史结果保留在
-[发布检查记录](docs/RELEASE_CHECKS.md)，提交后的检查结果见
-[GitHub Actions](https://github.com/mx3353672833-debug/moto-gps-waveshare/actions/workflows/checks.yml)。
+The 2026-09-16 round passed 9 native C++ test suites, 60 backend tests and 12 Swift core tests,
+with a recorded pass of 13 BLE policy tests. Demo fixture consistency and map database integrity
+checks also passed. These results verify code and data paths, not completed road, extended
+lock-screen or battery-life acceptance.
+See the [recent update](docs/UPDATES_2026-11-30.en.md) for this round's scope; the first public
+snapshot's historical results remain in the [release check record](docs/RELEASE_CHECKS.en.md), and
+checks after submission are on
+[GitHub Actions](https://github.com/mx3353672833-debug/moto-gps-waveshare/actions/workflows/checks.yml).
 
-### 从哪里开始修改
+### Where to start making changes
 
-| 想调整的内容 | 主要入口 |
+| What you want to change | Main entry point |
 | --- | --- |
-| 圆屏布局、颜色、图标、状态动画 | `shared/nav_ui/src/moto_nav_ui.cpp` |
-| 地图投影与显示数据转换 | `shared/nav_presenter/src/moto_nav_presenter.cpp` |
-| 偏航、到达、定位有效期和路况刷新默认配置 | `shared/nav_core/nav_core.hpp` 中的 `NavCoreConfig` |
-| 手机搜索、历史记录、路线确认流程 | `platforms/ios/App/AppModel.swift`、`ContentView.swift` |
-| 全程路线地图与候选展示 | `platforms/ios/App/RouteOverviewMap.swift` |
-| BLE 握手、发送调度与恢复连接 | iOS 的 `ESP32BLECentral.swift` 与 ESP32 的 `ble_nav_transport_nimble.cpp` |
-| 当前窗口道路与建筑筛选 | `platforms/ios/App/Adapters/OfflineMap/` |
-| Apple Music 遥控 | `platforms/ios/App/Adapters/Media/AppleMusicRemoteController.swift` |
-| CO5300 显示、TE 同步与电源 | `platforms/esp32/main/board_port_waveshare_1_75c.cpp` |
-| 地图数据重建 | `scripts/offline_map/` |
+| Round-display layout, colours, icons and state animations | `shared/nav_ui/src/moto_nav_ui.cpp` |
+| Map projection and display data conversion | `shared/nav_presenter/src/moto_nav_presenter.cpp` |
+| Default off-route, arrival, position validity and traffic refresh settings | `NavCoreConfig` in `shared/nav_core/nav_core.hpp` |
+| Phone search, history and route confirmation flow | `platforms/ios/App/AppModel.swift`, `ContentView.swift` |
+| Whole-route map and candidate display | `platforms/ios/App/RouteOverviewMap.swift` |
+| BLE handshake, send scheduling and reconnection | `ESP32BLECentral.swift` on iOS and `ble_nav_transport_nimble.cpp` on ESP32 |
+| Road and building filtering for the current window | `platforms/ios/App/Adapters/OfflineMap/` |
+| Apple Music remote control | `platforms/ios/App/Adapters/Media/AppleMusicRemoteController.swift` |
+| CO5300 display, TE synchronisation and power | `platforms/esp32/main/board_port_waveshare_1_75c.cpp` |
+| Map data rebuild | `scripts/offline_map/` |
 
-修改协议时请同步更新两端实现和 golden fixture；修改地图时保留 OSM 来源、许可和署名。
-贡献流程见[CONTRIBUTING](CONTRIBUTING.md)。
+When you change the protocol, update both implementations and the golden fixture together; when you
+change the map, keep the OSM source, licence and attribution.
+The contribution process is in [CONTRIBUTING](CONTRIBUTING.en.md).
 
-## 开发进度
+## Development status
 
-当前版本处于实机验证阶段，接下来重点回归：
+The current version is at the real-hardware verification stage, and the next round of regression
+focuses on:
 
-- iPhone 锁屏、切换网络和离开原环境后的 BLE 连接恢复。
-- 跨城候选路线生成，以及手机选中路线与圆屏显示的一致性。
-- 在线与离线地图切换、下载中断恢复，以及路况分段显示和过期状态。
-- 快速转向时的刷新连续性、TE 同步表现和持续帧率。
-- USB、电池及组合供电下的关机、唤醒、续航和温升。
+- BLE connection recovery after the iPhone locks, switches network or leaves the original
+  environment.
+- Cross-city candidate route generation, and agreement between the route selected on the phone and
+  what the round display shows.
+- Online/offline map transitions, interrupted downloads, and per-segment traffic and stale-data display.
+- Refresh continuity during fast turns, TE synchronisation behaviour and sustained frame rate.
+- Power-off, wake, battery life and temperature rise on USB, battery and combined supply.
 
-功能说明描述的是当前源码实现；最新发布与验证边界见[近期更新](docs/UPDATES_2026-11-30.md)，
-历史问题见[已知问题](docs/KNOWN_ISSUES.md)。提交问题时请附上板型、固件版本、iOS 版本、
-复现步骤与脱敏日志，便于区分定位、网关、协议和显示环节。
+The feature descriptions describe what the source currently implements; see the
+[recent update](docs/UPDATES_2026-11-30.en.md) for the latest release and verification limits, and
+[Known issues](docs/KNOWN_ISSUES.en.md) for historical issues.
+When reporting a problem, include the board model, firmware version, iOS version, reproduction steps
+and redacted logs, so that positioning, gateway, protocol and display issues can be told apart.
 
-## 使用许可与署名
+## License and attribution
 
-项目原创代码和设计素材使用 **[PolyForm Noncommercial 1.0.0](LICENSE.md)**。
-允许许可范围内的个人学习、研究、非商业使用和修改；分发源码、修改版、固件或 App
-时必须携带许可证及 [NOTICE](NOTICE) 中的作者声明，注明 **Maler X** 和本仓库来源。
-App 待机界面和 Web 状态页也提供可见署名入口。
+Original project code and artwork use the **[PolyForm Noncommercial 1.0.0](LICENSE.md)**.
+Personal study, research, noncommercial use and modification are permitted within the scope of the
+licence; when distributing the source, a modified version, firmware or an app build you must carry
+the licence and the author notice in [NOTICE](NOTICE), naming **Maler X** and this repository as the
+source.
+The app's idle screen and the web status page also provide a visible attribution entry point.
 
-**仅限非商业使用。** 销售预装设备、收费分发固件、用于商业产品或收费服务等用途，
-须另行联系作者取得商业授权。具体授权范围以 LICENSE.md 正文为准。
+**Noncommercial use only.** Selling preloaded devices, distributing firmware for a fee, or using the
+project in a commercial product or a paid service requires separate commercial authorisation from
+the author. The exact scope of the licence is defined by the text of LICENSE.md.
 
-授权类型为 **source-available（公开源码、非商业授权）**。
-第三方库、字体和 OSM 数据分别遵循原许可证；地图服务须按服务商协议使用。
+The licence type is **source-available (public source, noncommercial licence)**.
+Third-party libraries, fonts and OSM data each follow their own licences; map services must be used
+under the provider's terms.
 
-© 2026 Maler X · 地图数据 © OpenStreetMap contributors（ODbL 1.0）。
+© 2026 Maler X · Map data © OpenStreetMap contributors (ODbL 1.0).
 
-## Star History
+## Star History (original project)
 
 <a href="https://star-history.com/#mx3353672833-debug/moto-gps-waveshare&Date">
  <picture>
@@ -553,12 +711,12 @@ App 待机界面和 Web 状态页也提供可见署名入口。
  </picture>
 </a>
 
-## App Store 上架众筹
+## App Store fundraiser (original project)
 
-用免费 Apple 账号签名安装 Glimpse，需要每 7 天刷新一次签名。iPhone 版通过 Apple 审核并上架后，就可以直接从 App Store 安装和更新，省去每周重新签名的步骤。
+If you sideload Glimpse with a free Apple account, you need to refresh the signature every seven days. Once Apple approves the iPhone app and it goes live, you can install and update it through the App Store without weekly re-signing.
 
-**筹款目标：99 美元，用于支付首年的 [Apple Developer Program 会员费](https://developer.apple.com/programs/enroll/)。** 达到目标后，将注册开发者账号并准备 App Store 审核材料。
+**Funding goal: US$99 for the first year of [Apple Developer Program membership](https://developer.apple.com/programs/enroll/).** Once we reach the goal, we’ll enroll in the program and prepare the app for review.
 
-**爱发电主页：[米昔](https://ifdian.net/a/maler)。** 众筹入口将在创作者认证通过后更新。
+**Afdian profile: [Maler X](https://ifdian.net/a/maler).** We’ll post the fundraising link once creator verification is approved.
 
-想从 App Store 安装 Glimpse，欢迎在[上架讨论（#9）](https://github.com/mx3353672833-debug/moto-gps-waveshare/issues/9)留言或订阅进展。
+If you'd like to install Glimpse from the App Store, leave a comment or follow progress in the [App Store discussion (#9)](https://github.com/mx3353672833-debug/moto-gps-waveshare/issues/9).
