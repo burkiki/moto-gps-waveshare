@@ -401,6 +401,27 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
     }
 }
 
+// ------------------------------------------------------------- road types
+
+/** Which roads routes and round trips prefer, and what the percentages mean. */
+@Composable
+fun RoadTypesScreen(model: AppModel, onBack: () -> Unit) {
+    DetailScaffold(str(R.string.road_types_menu), onBack) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            section("road-type", header = str(R.string.road_style), footer = str(R.string.road_types_footer)) {
+                RoadStyleChips(model)
+            }
+            section("explained", header = str(R.string.road_types_explained)) {
+                BodyText(str(R.string.road_style_info_1))
+                SectionDivider()
+                BodyText(str(R.string.road_style_info_2))
+                SectionDivider()
+                BodyText(str(R.string.road_style_info_3))
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------- ride log
 
 @Composable

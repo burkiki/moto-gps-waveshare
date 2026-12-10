@@ -33,6 +33,7 @@ import top.maler.motogps.gateway.GpxException
 import top.maler.motogps.gateway.GpxTrack
 import top.maler.motogps.nav.GpxRoutePlanner
 import top.maler.motogps.gateway.RoundTripPlanner
+import top.maler.motogps.gateway.RoadMix
 import top.maler.motogps.gateway.RoundTripRequest
 import top.maler.motogps.gateway.RouteWeather
 import top.maler.motogps.gateway.WeatherOutlook
@@ -585,6 +586,31 @@ class AppModel(private val context: Context) {
         }
     }.getOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "GPX"
 
+
+
+    // ------------------------------------------------------------- road mix
+
+    /** Share of slow, medium and fast roads per previewed route id. */
+    var roadMixes by mutableStateOf<Map<String, RoadMix>>(emptyMap())
+        private set
+    private var roadMixJob: Job? = null
+
+    /** One at a time: the free router turns away bursts. Custom-mix routes are already measured. */
+    private fun loadRoadMixes(routes: List<RoutePlan>) {
+        val client = gatewayClient as? DirectOsmClient ?: return
+        roadMixJob?.cancel()
+        roadMixJob = scope.launch {
+            for (route in routes) {
+                if (route.routeId in roadMixes) continue
+                val mix = runCatching { client.roadMix(route) }.getOrNull() ?: continue
+                roadMixes = (roadMixes + (route.routeId to mix)).let { all ->
+                    if (all.size > 24) all.entries.drop(all.size - 24).associate { it.key to it.value } else all
+                }
+            }
+        }
+    }
+
+    val selectedRoadMix: RoadMix? get() = selectedRoutePreview?.route?.routeId?.let(roadMixes::get)
 
     // ------------------------------------------------------------- round trip
 
@@ -1189,6 +1215,7 @@ class AppModel(private val context: Context) {
                 routePreviewFailure = null
                 isPlanningRoutePreview = false
                 checkRainForPreview()
+                loadRoadMixes(candidates.map { it.route })
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -1210,6 +1237,7 @@ class AppModel(private val context: Context) {
     }
 
     private fun clearRoutePreviewState() {
+        roadMixJob?.cancel()
         weatherJob?.cancel()
         weatherOutlook = null
         rainJob?.cancel()

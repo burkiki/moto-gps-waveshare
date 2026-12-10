@@ -71,11 +71,54 @@ class DirectOsmClient(
     override suspend fun routeOptions(request: RouteRequest): List<RoutePlan> = withTraffic(routeOptionsWithoutTraffic(request))
 
     suspend fun routeOptionsWithoutTraffic(request: RouteRequest): List<RoutePlan> {
+        if (request.avoid.roadStyle == RoadStyle.CUSTOM && !request.avoid.avoidsMotorways) return customMixRoutes(request)
         val seen = HashSet<String>()
         return parseValhallaRoutes(fetchRoutes(request, alternates = 2), clock(), maximumRoutes = 3, avoid = request.avoid)
             .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
             .ifEmpty { throw GatewayException.InvalidResponse() }
     }
+
+    /** Motorway preference that hit each wanted share, reused for reroutes and round trips. */
+    private val tunedUse = java.util.concurrent.ConcurrentHashMap<Int, Double>()
+    /** Speed limits per route id: the preview's road mix and the ride share one lookup. */
+    private val spanCache = object : LinkedHashMap<String, List<SpeedLimitSpan>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<SpeedLimitSpan>>) = size > 12
+    }
+
+    private fun tunedHighwayUse(avoid: RouteAvoidance): Double? =
+        if (avoid.roadStyle == RoadStyle.CUSTOM) tunedUse[avoid.custom.motorwayPercent] else null
+
+    /**
+     * Routes for a wanted motorway share: tries up to three preferences,
+     * halving the gap each time, measures each route and returns the
+     * closest first, then the other distinct tries as alternatives.
+     */
+    private suspend fun customMixRoutes(request: RouteRequest): List<RoutePlan> {
+        val target = request.avoid.custom.motorwayPercent / 100.0
+        var low = 0.0
+        var high = 0.5
+        var use = tunedUse[request.avoid.custom.motorwayPercent] ?: guessHighwayUse(request.avoid.custom.motorwayPercent)
+        val tried = ArrayList<Triple<Double, RoutePlan, Double>>() // use, route, error
+        for (attempt in 0 until 3) {
+            val plan = parseValhallaRoutes(fetchRoutes(request, alternates = 0, highwayUse = use), clock(), maximumRoutes = 1, avoid = request.avoid).first()
+            val fast = roadMix(plan)?.fast ?: return listOf(plan) // No mix data: nothing to tune against.
+            val error = kotlin.math.abs(fast - target)
+            tried += Triple(use, plan, error)
+            if (error <= MIX_TOLERANCE) break
+            if (fast < target) low = use else high = use
+            if (high <= low + 0.01) break
+            use = (low + high) / 2
+        }
+        val best = tried.minBy { it.third }
+        tunedUse[request.avoid.custom.motorwayPercent] = best.first
+        val seen = HashSet<String>()
+        return (listOf(best) + tried.filter { it !== best }.sortedBy { it.third }).map { it.second }
+            .filter { it.polyline.size >= 2 && it.totalDistanceM > 0 && seen.add(it.routeId) }
+            .take(3)
+    }
+
+    /** How [plan] splits over slow, medium and fast roads; null when the map has no limits there. */
+    suspend fun roadMix(plan: RoutePlan): RoadMix? = RoadMix.of(speedLimits(plan), plan.totalDistanceM)
 
     /** Live traffic for each route when a TomTom key is set; never waits more than 5 s. */
     suspend fun withTraffic(plans: List<RoutePlan>): List<RoutePlan> = coroutineScope {
@@ -155,7 +198,7 @@ class DirectOsmClient(
                 add(location(origin, "break"))
             })
             put("costing", "motorcycle")
-            costingOptions(avoid)?.let { put("costing_options", it) }
+            costingOptions(avoid, tunedHighwayUse(avoid))?.let { put("costing_options", it) }
             put("directions_options", directionsOptions())
         }
         return parseValhallaRoutes(postJson("/route", body, ROUTE_TIMEOUT_S), clock(), maximumRoutes = 1, avoid = avoid).first()
@@ -171,7 +214,14 @@ class DirectOsmClient(
      * route's own shape. Long routes are matched in pieces, because the public
      * server limits one trace to about 200 km. Missing limits leave gaps.
      */
-    override suspend fun speedLimits(plan: RoutePlan): List<SpeedLimitSpan> = coroutineScope {
+    override suspend fun speedLimits(plan: RoutePlan): List<SpeedLimitSpan> {
+        synchronized(spanCache) { spanCache[plan.routeId] }?.let { return it }
+        val spans = fetchSpeedLimits(plan)
+        synchronized(spanCache) { spanCache[plan.routeId] = spans }
+        return spans
+    }
+
+    private suspend fun fetchSpeedLimits(plan: RoutePlan): List<SpeedLimitSpan> = coroutineScope {
         val points = plan.polyline.map { WGS84Point(longitudeDeg = it.longitudeDeg, latitudeDeg = it.latitudeDeg) }
         if (points.size < 2) return@coroutineScope emptyList()
         val cumulative = cumulativeDistances(points)
@@ -315,14 +365,14 @@ class DirectOsmClient(
 
     override suspend fun health(): GatewayHealth = GatewayHealth(status = "ok", readyForLiveNavigation = true)
 
-    private suspend fun fetchRoutes(request: RouteRequest, alternates: Int): JsonObject {
+    private suspend fun fetchRoutes(request: RouteRequest, alternates: Int, highwayUse: Double? = null): JsonObject {
         fun location(point: WGS84Point) = buildJsonObject {
             put("lat", point.latitudeDeg); put("lon", point.longitudeDeg); put("type", "break")
         }
         val body = buildJsonObject {
             put("locations", buildJsonArray { add(location(request.origin)); add(location(request.destination)) })
             put("costing", "motorcycle")
-            costingOptions(request.avoid)?.let { put("costing_options", it) }
+            costingOptions(request.avoid, highwayUse ?: tunedHighwayUse(request.avoid))?.let { put("costing_options", it) }
             put("alternates", alternates)
             put("directions_options", directionsOptions())
         }
@@ -511,12 +561,17 @@ class DirectOsmClient(
             "sv" to "sv-SE", "nb" to "nb-NO", "fi" to "fi-FI", "zh" to "zh-CN",
         )
 
-        /** Valhalla motorcycle costing: 0 = avoid as far as possible, 0.5 = default. */
-        internal fun costingOptions(avoid: RouteAvoidance): JsonObject? {
-            if (!avoid.avoidsMotorways && !avoid.tolls && !avoid.ferries) return null
+        /**
+         * Valhalla motorcycle costing: 0 = avoid as far as possible, 0.5 = default.
+         * [highwayUse] is the tuned motorway preference for a custom mix.
+         */
+        internal fun costingOptions(avoid: RouteAvoidance, highwayUse: Double? = null): JsonObject? {
+            val custom = avoid.roadStyle == RoadStyle.CUSTOM && !avoid.avoidsMotorways
+            if (!avoid.avoidsMotorways && !avoid.tolls && !avoid.ferries && !custom) return null
             return buildJsonObject {
                 put("motorcycle", buildJsonObject {
-                    if (avoid.avoidsMotorways) put("use_highways", 0.0)
+                    if (custom) put("use_highways", highwayUse ?: guessHighwayUse(avoid.custom.motorwayPercent))
+                    else if (avoid.avoidsMotorways) put("use_highways", 0.0)
                     if (avoid.tolls) put("use_tolls", 0.0)
                     if (avoid.ferries) put("use_ferry", 0.0)
                     if (avoid.roadStyle == RoadStyle.QUIET) {
@@ -527,6 +582,15 @@ class DirectOsmClient(
                 })
             }
         }
+
+        /**
+         * First try for a motorway share. Measured The Hague → Eindhoven:
+         * use_highways 0.2 → 15 %, 0.3 → 41 %, 0.5 → 91 % on 90+ km/h roads.
+         */
+        internal fun guessHighwayUse(percent: Int): Double = (0.12 + percent * 0.004).coerceIn(0.0, 1.0)
+
+        /** Close enough to the wanted motorway share: within this many percent points. */
+        internal const val MIX_TOLERANCE = 0.06
 
         internal fun valhallaLanguage(locale: Locale = Locale.getDefault()): String =
             VALHALLA_LANGUAGES[locale.language] ?: "en-US"

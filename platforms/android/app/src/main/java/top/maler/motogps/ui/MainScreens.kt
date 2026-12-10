@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,6 +79,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
+import top.maler.motogps.gateway.RoadMix
+import top.maler.motogps.model.CustomRoadMix
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.ui.semantics.contentDescription
@@ -123,6 +133,7 @@ class ScreenActions(
     val importGpx: () -> Unit = {},
     val exportGpx: () -> Unit = {},
     val openRides: () -> Unit = {},
+    val openRoadTypes: () -> Unit = {},
 )
 
 // ------------------------------------------------------------- home
@@ -250,7 +261,7 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                         }
                     }
                 }
-                if (model.isBuiltinRouting) roundTripSection(model)
+                if (model.isBuiltinRouting) roundTripSection(model, actions.openRoadTypes)
                 section("tools", footer = str(R.string.tools_footer)) {
                     DeviceSummaryRow(model, actions.openDevice)
                     SectionDivider()
@@ -280,6 +291,10 @@ fun HomeScreen(model: AppModel, actions: ScreenActions, searchFocus: FocusReques
                     )
                 }
                 section("settings") {
+                    if (model.isBuiltinRouting) {
+                        ActionRow(str(R.string.road_types_menu), Icons.Outlined.Route, subtitle = roadStyleSummary(model), onClick = actions.openRoadTypes)
+                        SectionDivider()
+                    }
                     ActionRow(str(R.string.gateway_settings), Icons.Outlined.Language, onClick = actions.openGateway)
                     SectionDivider()
                     ActionRow(str(R.string.privacy_data), Icons.Outlined.PrivacyTip, onClick = actions.openDataUse)
@@ -420,7 +435,7 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         AvoidChip(str(R.string.avoid_ferries), avoid.ferries) { model.changeRouteAvoidance(avoid.copy(ferries = it)) }
                     }
                     SectionDivider()
-                    RoadStyleChips(model)
+                    RoadStyleLink(model, actions.openRoadTypes)
                     SectionDivider()
                     VoiceGuidanceRow(model)
                 }
@@ -481,8 +496,26 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                             if (index > 0) SectionDivider()
                             // OpenStreetMap routes never carry traffic; the footer says so once.
                             val showTraffic = candidate.route.provider != "osm" || model.hasLiveTraffic
-                            RouteOptionRow(candidate, selected = candidate.id == model.selectedRoutePreviewId, showTraffic = showTraffic) {
+                            RouteOptionRow(
+                                candidate,
+                                selected = candidate.id == model.selectedRoutePreviewId,
+                                showTraffic = showTraffic,
+                                mixText = model.roadMixes[candidate.route.routeId]?.let { str(R.string.road_mix_short, Math.round(it.fast * 100).toInt(), Math.round(it.medium * 100).toInt(), Math.round(it.slow * 100).toInt()) },
+                            ) {
                                 model.selectRoutePreview(candidate.id)
+                            }
+                        }
+                    }
+                    if (model.isBuiltinRouting) {
+                        section("road-mix", header = str(R.string.road_mix), footer = str(R.string.road_mix_footer)) {
+                            val mix = model.selectedRoadMix
+                            if (mix != null) RoadMixView(mix) else Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text(str(R.string.road_mix_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -525,7 +558,7 @@ private fun AvoidChip(label: String, selected: Boolean, onChange: (Boolean) -> U
 }
 
 @Composable
-private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, showTraffic: Boolean = true, onClick: () -> Unit) {
+private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, showTraffic: Boolean = true, mixText: String? = null, onClick: () -> Unit) {
     val trafficColor = when (candidate.trafficSummary) {
         TrafficSummary.HEAVY -> MotoColors.Red
         TrafficSummary.PARTIAL -> MotoColors.Orange
@@ -550,6 +583,7 @@ private fun RouteOptionRow(candidate: RoutePreviewCandidate, selected: Boolean, 
                 Text(candidate.durationText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(candidate.distanceText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            mixText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (showTraffic) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = trafficColor, modifier = Modifier.size(16.dp))
@@ -650,24 +684,92 @@ private fun LazyListScope.fuelSection(model: AppModel) {
 }
 
 /** Single choice: which roads a route (and a round trip) prefers. */
+/** One line on the route and round-trip screens; the choice itself lives on its own screen. */
 @Composable
-private fun RoadStyleChips(model: AppModel) {
+private fun RoadStyleLink(model: AppModel, open: () -> Unit) {
+    ActionRow(str(R.string.road_style), Icons.Outlined.Route, subtitle = roadStyleSummary(model), onClick = open)
+}
+
+internal fun roadStyleSummary(model: AppModel): String {
+    val avoid = model.routeAvoidance
+    val name = roadStyleName(avoid.roadStyle)
+    return if (avoid.roadStyle == RoadStyle.CUSTOM) str(R.string.road_style_custom_summary, name, avoid.custom.motorwayPercent) else name
+}
+
+/** The road type choice, with the custom target; on the Road types screen. */
+@Composable
+internal fun RoadStyleChips(model: AppModel) {
     val avoid = model.routeAvoidance
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("road-style")) {
-        Text(str(R.string.road_style), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RoadStyle.entries.forEach { style ->
                 AvoidChip(roadStyleName(style), avoid.roadStyle == style) { model.changeRouteAvoidance(avoid.copy(roadStyle = style)) }
             }
         }
+        if (avoid.roadStyle == RoadStyle.CUSTOM) {
+            // Applied when the finger lifts: every change plans the route again.
+            var percent by remember(avoid.custom.motorwayPercent) { mutableFloatStateOf(avoid.custom.motorwayPercent.toFloat()) }
+            Text(
+                str(R.string.custom_mix_target, percent.toInt()),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Slider(
+                value = percent,
+                onValueChange = { percent = (it / 10).toInt() * 10f },
+                onValueChangeFinished = { model.changeRouteAvoidance(avoid.copy(custom = CustomRoadMix(percent.toInt()))) },
+                valueRange = 0f..100f,
+                steps = 9,
+                modifier = Modifier.testTag("custom-mix-slider"),
+            )
+            Text(str(R.string.custom_mix_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
-private fun roadStyleName(style: RoadStyle): String = str(
+private val MIX_SLOW = Color(0xFF34C759)
+private val MIX_MEDIUM = Color(0xFFFF9F0A)
+private val MIX_FAST = Color(0xFF0A84FF)
+
+/** Green for slow roads, orange for 60–80, blue for 90+; darker the faster within a group. */
+private fun limitColor(kph: Int): Color = when {
+    kph <= RoadMix.SLOW_MAX_KPH -> if (kph <= 30) Color(0xFF7ED99A) else MIX_SLOW
+    kph < RoadMix.FAST_MIN_KPH -> if (kph <= 60) Color(0xFFFFC266) else if (kph <= 70) Color(0xFFFFB03B) else MIX_MEDIUM
+    else -> if (kph <= 100) Color(0xFF5AB0FF) else if (kph <= 120) MIX_FAST else Color(0xFF0060C7)
+}
+
+/** Bar and legend: how much of the route is on which kind of road. */
+@Composable
+private fun RoadMixView(mix: RoadMix) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("road-mix"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) {
+            (mix.byLimit.reversed().map { (kph, share) -> share to limitColor(kph) } + (mix.unknown to MaterialTheme.colorScheme.outlineVariant))
+                .filter { it.first > 0.004 }
+                .forEach { (share, color) -> Box(Modifier.weight(share.toFloat()).fillMaxHeight().background(color)) }
+        }
+        // Every limit on the route, slowest first; shares under 1 % are left out.
+        mix.byLimit.filter { it.second >= 0.01 }.forEach { (kph, share) ->
+            RoadMixLegend(limitColor(kph), str(R.string.road_mix_limit, kph), share)
+        }
+        if (mix.unknown >= 0.02) RoadMixLegend(MaterialTheme.colorScheme.outlineVariant, str(R.string.road_mix_unknown), mix.unknown)
+    }
+}
+
+@Composable
+private fun RoadMixLegend(color: Color, label: String, share: Double) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text("${Math.round(share * 100)} %", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+internal fun roadStyleName(style: RoadStyle): String = str(
     when (style) {
         RoadStyle.FAST -> R.string.road_style_fast
         RoadStyle.MAIN -> R.string.road_style_main
         RoadStyle.QUIET -> R.string.road_style_quiet
+        RoadStyle.CUSTOM -> R.string.road_style_custom
     },
 )
 
@@ -679,7 +781,7 @@ private val ROUND_TRIP_DIRECTIONS: List<Pair<Int, Double?>> = listOf(
 )
 
 /** "Ride about this long, that way, and come back." */
-private fun LazyListScope.roundTripSection(model: AppModel) {
+private fun LazyListScope.roundTripSection(model: AppModel, openRoadTypes: () -> Unit) {
     section("round-trip", header = str(R.string.round_trip), footer = str(R.string.round_trip_footer)) {
         var minutes by rememberSaveable { mutableStateOf(90) }
         var direction by rememberSaveable { mutableStateOf(0) }
@@ -698,7 +800,7 @@ private fun LazyListScope.roundTripSection(model: AppModel) {
             }
         }
         SectionDivider()
-        RoadStyleChips(model)
+        RoadStyleLink(model, openRoadTypes)
         SectionDivider()
         ActionRow(
             str(R.string.round_trip_plan),

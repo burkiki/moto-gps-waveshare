@@ -47,28 +47,38 @@ data class RouteRequest(
     @Transient val avoid: RouteAvoidance = RouteAvoidance(),
 )
 
-/** Road types the rider wants to avoid. Persisted as e.g. "motorways,tolls". */
+/** Road types the rider wants to avoid. Persisted as e.g. "motorways,tolls,style:custom:30". */
 data class RouteAvoidance(
     val motorways: Boolean = false,
     val tolls: Boolean = false,
     val ferries: Boolean = false,
     val roadStyle: RoadStyle = RoadStyle.FAST,
+    /** Only for [RoadStyle.CUSTOM]. */
+    val custom: CustomRoadMix = CustomRoadMix(),
 ) {
-    /** Main and quiet roads keep off motorways too. */
-    val avoidsMotorways: Boolean get() = motorways || roadStyle != RoadStyle.FAST
+    /** Main and quiet roads keep off motorways too; a custom mix only at 0. */
+    val avoidsMotorways: Boolean
+        get() = motorways || roadStyle == RoadStyle.MAIN || roadStyle == RoadStyle.QUIET ||
+            (roadStyle == RoadStyle.CUSTOM && custom.motorwayPercent == 0)
 
     fun encode(): String = listOfNotNull(
         "motorways".takeIf { motorways }, "tolls".takeIf { tolls }, "ferries".takeIf { ferries },
-        roadStyle.takeIf { it != RoadStyle.FAST }?.let { "style:${it.key}" },
+        when (roadStyle) {
+            RoadStyle.FAST -> null
+            RoadStyle.CUSTOM -> "style:custom:${custom.motorwayPercent}"
+            else -> "style:${roadStyle.key}"
+        },
     ).joinToString(",")
 
     companion object {
         fun decode(value: String?): RouteAvoidance {
             val parts = value.orEmpty().split(',').map(String::trim).toSet()
             val style = parts.firstOrNull { it.startsWith("style:") }?.removePrefix("style:")
+            val custom = style?.takeIf { it.startsWith("custom:") }?.removePrefix("custom:")?.let(CustomRoadMix::decode)
             return RouteAvoidance(
                 "motorways" in parts, "tolls" in parts, "ferries" in parts,
-                RoadStyle.entries.firstOrNull { it.key == style } ?: RoadStyle.FAST,
+                if (custom != null) RoadStyle.CUSTOM else RoadStyle.entries.firstOrNull { it.key == style } ?: RoadStyle.FAST,
+                custom ?: CustomRoadMix(),
             )
         }
     }
@@ -77,9 +87,20 @@ data class RouteAvoidance(
 /**
  * Which roads a route prefers. Measured on The Hague → Eindhoven: FAST rides
  * 92 % on 100+ km/h roads, MAIN 58 % on 70–80 km/h N-roads, QUIET about a
- * third on 50 km/h-or-slower roads.
+ * third on 50 km/h-or-slower roads. CUSTOM aims at the rider's own motorway share, [CustomRoadMix].
  */
-enum class RoadStyle(val key: String) { FAST("fast"), MAIN("main"), QUIET("quiet") }
+enum class RoadStyle(val key: String) { FAST("fast"), MAIN("main"), QUIET("quiet"), CUSTOM("custom") }
+
+/**
+ * The rider's own target: about [motorwayPercent] % of the route on 90+ km/h
+ * roads. The router has no setting for a share, so the app tries a few
+ * motorway preferences, measures each route and keeps the closest.
+ */
+data class CustomRoadMix(val motorwayPercent: Int = 30) {
+    companion object {
+        fun decode(text: String): CustomRoadMix? = text.toIntOrNull()?.let { CustomRoadMix(it.coerceIn(0, 100)) }
+    }
+}
 
 @Serializable
 enum class ManeuverType {

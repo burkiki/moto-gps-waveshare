@@ -478,4 +478,21 @@
     <string name="ride_summary">%1$s · 行驶 %2$s · 平均 %3$d km/h · 最高 %4$d km/h</string>
     <string name="privacy_open_meteo_overpass">风与气温：路线上的若干位置会发送给 Open-Meteo。测速点：路线会发送给公共 Overpass（OpenStreetMap）服务器。</string>
     <string name="privacy_ride_log">骑行记录只保存在本手机上，除非你自己导出。</string>
+    <string name="road_style_custom">自定义</string>
+    <string name="road_style_info_title">道路类型说明</string>
+    <string name="road_mix">道路构成</string>
+    <string name="road_mix_loading">正在统计道路类型…</string>
+    <string name="road_style_info_1" formatted="false">百分比表示路线长度在不同限速道路上的分配：30、50、60、70、80、100、120 或 130 km/h。例如“100 km/h：40%”表示每 100 公里中有 40 公里是在限速 100 km/h 的道路上。</string>
+    <string name="road_style_info_2" formatted="false">各道路类型实测（海牙 → 埃因霍温，约 150 公里）：最快 = 91% 在 90 km/h 及以上的道路；主干道 = 66% 在 60–80 km/h、21% 在 50 km/h 及以下、13% 在 90 km/h 及以上；安静小路 = 62% 在 60–80 km/h、31% 在 50 km/h 及以下、6% 在 90 km/h 及以上。</string>
+    <string name="road_style_info_3">自定义：选择路线中约多少比例走 90 km/h 及以上的道路（在荷兰即 100、120、130 km/h 的高速公路）。其余部分由路线分配到 80 km/h 及以下的道路。应用会尝试几条路线并选最接近的；路网不一定允许完全精确的比例。</string>
+    <string name="custom_mix_target">90 km/h 及以上的道路：约 %1$d%%</string>
+    <string name="custom_mix_hint">其余路程在 80 km/h 及以下的道路上。</string>
+    <string name="road_mix_footer">路线长度按每条道路的限速（来自 OpenStreetMap）分配。</string>
+    <string name="road_mix_limit">限速 %1$d km/h 的道路</string>
+    <string name="road_mix_unknown">限速未知</string>
+    <string name="road_mix_short">90+ km/h：%1$d%% · 60–80：%2$d%% · ≤50：%3$d%%</string>
+    <string name="road_types_menu">道路类型设置</string>
+    <string name="road_types_footer">适用于所有路线和环线。</string>
+    <string name="road_types_explained">百分比的含义</string>
+    <string name="road_style_custom_summary">%1$s · 约 %2$d%% 走 90+ km/h 道路</string>
 </resources>

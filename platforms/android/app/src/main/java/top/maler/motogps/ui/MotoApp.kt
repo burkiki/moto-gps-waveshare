@@ -17,7 +17,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import top.maler.motogps.app.AppModel
 
-enum class Overlay { CAMERA, DEVICE, MAPS, GATEWAY, DATA_USE, RIDES }
+enum class Overlay { CAMERA, DEVICE, MAPS, GATEWAY, DATA_USE, RIDES, ROAD_TYPES }
 
 private enum class MainScreen { HOME, ROUTE_PREVIEW, ACTIVE_NAVIGATION }
 
@@ -71,6 +71,7 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
         importGpx = { importGpx.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream", "*/*")) },
         exportGpx = { exportGpx.launch(gpxFileName(model.selectedPlace?.name ?: model.activeDestinationName)) },
         openRides = { overlay = Overlay.RIDES },
+        openRoadTypes = { focusManager.clearFocus(); overlay = Overlay.ROAD_TYPES },
     )
 
     // A ride keeps running in the background; Back never ends it silently.
@@ -98,6 +99,7 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
             Overlay.MAPS -> MapDownloadsScreen(model) { overlay = null }
             Overlay.GATEWAY -> GatewaySettingsScreen(model) { overlay = null }
             Overlay.DATA_USE -> DataUseScreen(model.isBuiltinRouting, model.hasLiveTraffic) { overlay = null }
+            Overlay.ROAD_TYPES -> RoadTypesScreen(model) { overlay = null }
             Overlay.RIDES -> RidesScreen(
                 model,
                 onExport = { ride ->

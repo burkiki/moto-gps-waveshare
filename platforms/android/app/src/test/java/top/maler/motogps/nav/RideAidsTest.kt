@@ -22,6 +22,9 @@ import top.maler.motogps.gateway.SpeedCameraAlerts
 import top.maler.motogps.gateway.SpeedCameras
 import top.maler.motogps.gateway.gatewayJson
 import top.maler.motogps.model.RoadStyle
+import top.maler.motogps.model.CustomRoadMix
+import top.maler.motogps.model.SpeedLimitSpan
+import top.maler.motogps.gateway.RoadMix
 import top.maler.motogps.model.RouteAvoidance
 import top.maler.motogps.model.WGS84Point
 
@@ -54,6 +57,44 @@ class RideAidsTest {
         val quiet = DirectOsmClient.costingOptions(RouteAvoidance(roadStyle = RoadStyle.QUIET))!!["motorcycle"]!!.jsonObject
         assertEquals("80", (quiet["top_speed"] as JsonPrimitive).content.substringBefore('.'))
         assertNull(DirectOsmClient.costingOptions(RouteAvoidance()))
+    }
+
+    @Test
+    fun customMixIsStoredAndSteersMotorwayUse() {
+        val custom = RouteAvoidance(roadStyle = RoadStyle.CUSTOM, custom = CustomRoadMix(40))
+        assertEquals("style:custom:40", custom.encode())
+        assertEquals(custom, RouteAvoidance.decode(custom.encode()))
+        assertFalse(custom.avoidsMotorways)
+        assertTrue(RouteAvoidance(roadStyle = RoadStyle.CUSTOM, custom = CustomRoadMix(0)).avoidsMotorways)
+        val options = DirectOsmClient.costingOptions(custom, highwayUse = 0.27)!!["motorcycle"]!!.jsonObject
+        assertEquals(0.27, (options["use_highways"] as JsonPrimitive).content.toDouble(), 1e-9)
+        val guessed = DirectOsmClient.costingOptions(custom)!!["motorcycle"]!!.jsonObject
+        assertEquals(DirectOsmClient.guessHighwayUse(40), (guessed["use_highways"] as JsonPrimitive).content.toDouble(), 1e-9)
+        // "Avoid motorways" still wins over a custom mix.
+        val avoid = DirectOsmClient.costingOptions(custom.copy(motorways = true), highwayUse = 0.4)!!["motorcycle"]!!.jsonObject
+        assertEquals(0.0, (avoid["use_highways"] as JsonPrimitive).content.toDouble(), 1e-9)
+    }
+
+    @Test
+    fun roadMixSplitsTheRouteBySpeedLimit() {
+        val spans = listOf(
+            SpeedLimitSpan(0.0, 1_000.0, 30),
+            SpeedLimitSpan(1_000.0, 2_000.0, 50),
+            SpeedLimitSpan(2_000.0, 5_000.0, 80),
+            SpeedLimitSpan(5_000.0, 9_000.0, 100),
+        )
+        val mix = RoadMix.of(spans, 10_000.0)!!
+        assertEquals(0.2, mix.slow, 1e-9)
+        assertEquals(0.3, mix.medium, 1e-9)
+        assertEquals(0.4, mix.fast, 1e-9)
+        assertEquals(0.1, mix.unknown, 1e-9)
+        assertEquals(listOf(30, 50, 80, 100), mix.byLimit.map { it.first })
+        assertEquals(0.3, mix.byLimit.first { it.first == 80 }.second, 1e-9)
+        assertNull(RoadMix.of(emptyList(), 10_000.0))
+        // Spans past the route end never push the total over 100 %.
+        val over = RoadMix.of(listOf(SpeedLimitSpan(0.0, 12_000.0, 120)), 10_000.0)!!
+        assertEquals(1.0, over.fast, 1e-9)
+        assertEquals(0.0, over.unknown, 1e-9)
     }
 
     // ------------------------------------------------------------- round trip

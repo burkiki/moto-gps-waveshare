@@ -479,4 +479,21 @@
     <string name="ride_summary">%1$s · %2$s moving · avg %3$d km/h · max %4$d km/h</string>
     <string name="privacy_open_meteo_overpass">Wind and temperature: a few points along your route are sent to Open-Meteo. Speed cameras: the route is sent to the public Overpass (OpenStreetMap) servers.</string>
     <string name="privacy_ride_log">The ride log stays on this phone unless you export it yourself.</string>
+    <string name="road_style_custom">Custom</string>
+    <string name="road_style_info_title">What the road types mean</string>
+    <string name="road_mix">Road mix</string>
+    <string name="road_mix_loading">Measuring road types…</string>
+    <string name="road_style_info_1" formatted="false">The percentages show how the length of your route is divided over roads with each maximum speed: 30, 50, 60, 70, 80, 100, 120 or 130 km/h. For example \"100 km/h: 40%\" means that 40 of every 100 km are on roads with a 100 km/h limit.</string>
+    <string name="road_style_info_2" formatted="false">What each road type gave on The Hague → Eindhoven (about 150 km): Fastest = 91% on roads of 90 km/h or more; Main roads = 66% on 60–80 km/h, 21% on 50 km/h or less, 13% on 90 km/h or more; Quiet roads = 62% on 60–80 km/h, 31% on 50 km/h or less, 6% on 90 km/h or more.</string>
+    <string name="road_style_info_3">Custom: choose roughly what percentage of the route should be on roads of 90 km/h or more (in the Netherlands: the 100, 120 and 130 km/h motorways). The route spreads the rest over roads of 80 km/h or less. The app tries a few routes and picks the closest; the road network does not always allow an exact split.</string>
+    <string name="custom_mix_target">Roads of 90 km/h or more: about %1$d%%</string>
+    <string name="custom_mix_hint">The rest is on roads of 80 km/h or less.</string>
+    <string name="road_mix_footer">The route length divided by the speed limit of each road (from OpenStreetMap).</string>
+    <string name="road_mix_limit">Roads with a %1$d km/h limit</string>
+    <string name="road_mix_unknown">Limit unknown</string>
+    <string name="road_mix_short">90+ km/h: %1$d%% · 60–80: %2$d%% · ≤50: %3$d%%</string>
+    <string name="road_types_menu">Road types</string>
+    <string name="road_types_footer">Applies to every route and round trip.</string>
+    <string name="road_types_explained">What the percentages mean</string>
+    <string name="road_style_custom_summary">%1$s · about %2$d%% on 90+ km/h roads</string>
 </resources>

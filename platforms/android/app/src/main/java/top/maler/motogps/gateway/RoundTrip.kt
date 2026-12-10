@@ -79,6 +79,7 @@ class RoundTripPlanner(
             RoadStyle.FAST -> 50.0
             RoadStyle.MAIN -> 38.0
             RoadStyle.QUIET -> 30.0
+            RoadStyle.CUSTOM -> 34.0
         }
 
         /** Roads wind: a loop is ~1.35 times the circle it is drawn on. */
