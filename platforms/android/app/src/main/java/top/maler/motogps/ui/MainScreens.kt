@@ -435,8 +435,10 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                         AvoidChip(str(R.string.avoid_ferries), avoid.ferries) { model.changeRouteAvoidance(avoid.copy(ferries = it)) }
                     }
                     SectionDivider()
-                    RoadStyleLink(model, actions.openRoadTypes)
-                    SectionDivider()
+                    if (model.roundTrip != null) {
+                        RoadStyleLink(model, actions.openRoadTypes)
+                        SectionDivider()
+                    }
                     VoiceGuidanceRow(model)
                 }
             }
@@ -500,13 +502,13 @@ fun RoutePreviewScreen(model: AppModel, actions: ScreenActions, onChangeDestinat
                                 candidate,
                                 selected = candidate.id == model.selectedRoutePreviewId,
                                 showTraffic = showTraffic,
-                                mixText = model.roadMixes[candidate.route.routeId]?.let { str(R.string.road_mix_short, Math.round(it.fast * 100).toInt(), Math.round(it.medium * 100).toInt(), Math.round(it.slow * 100).toInt()) },
+                                mixText = model.roadMixes[candidate.route.routeId]?.takeIf { model.roundTrip != null }?.let { str(R.string.road_mix_short, Math.round(it.fast * 100).toInt(), Math.round(it.medium * 100).toInt(), Math.round(it.slow * 100).toInt()) },
                             ) {
                                 model.selectRoutePreview(candidate.id)
                             }
                         }
                     }
-                    if (model.isBuiltinRouting) {
+                    if (model.isBuiltinRouting && model.roundTrip != null) {
                         section("road-mix", header = str(R.string.road_mix), footer = str(R.string.road_mix_footer)) {
                             val mix = model.selectedRoadMix
                             if (mix != null) RoadMixView(mix) else Row(

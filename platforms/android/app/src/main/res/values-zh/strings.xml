@@ -491,8 +491,8 @@
     <string name="road_mix_limit">限速 %1$d km/h 的道路</string>
     <string name="road_mix_unknown">限速未知</string>
     <string name="road_mix_short">90+ km/h：%1$d%% · 60–80：%2$d%% · ≤50：%3$d%%</string>
-    <string name="road_types_menu">道路类型设置</string>
-    <string name="road_types_footer">适用于所有路线和环线。</string>
     <string name="road_types_explained">百分比的含义</string>
     <string name="road_style_custom_summary">%1$s · 约 %2$d%% 走 90+ km/h 道路</string>
+    <string name="road_types_menu">环线道路类型</string>
+    <string name="road_types_footer">只用于环线。普通导航只使用“避开”选项。</string>
 </resources>

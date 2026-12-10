@@ -491,8 +491,8 @@
     <string name="road_mix_limit">Wegen met %1$d km/u</string>
     <string name="road_mix_unknown">Maximumsnelheid onbekend</string>
     <string name="road_mix_short">90+ km/u: %1$d%% · 60–80: %2$d%% · ≤50: %3$d%%</string>
-    <string name="road_types_menu">Wegtypes</string>
-    <string name="road_types_footer">Geldt voor elke route en rondrit.</string>
     <string name="road_types_explained">Wat de percentages betekenen</string>
     <string name="road_style_custom_summary">%1$s · ongeveer %2$d%% op wegen van 90+ km/u</string>
+    <string name="road_types_menu">Wegtypes voor rondritten</string>
+    <string name="road_types_footer">Alleen voor rondritten. Gewone navigatie gebruikt alleen de opties bij Vermijden.</string>
 </resources>

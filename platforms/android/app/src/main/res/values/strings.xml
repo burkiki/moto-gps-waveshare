@@ -492,8 +492,8 @@
     <string name="road_mix_limit">Roads with a %1$d km/h limit</string>
     <string name="road_mix_unknown">Limit unknown</string>
     <string name="road_mix_short">90+ km/h: %1$d%% · 60–80: %2$d%% · ≤50: %3$d%%</string>
-    <string name="road_types_menu">Road types</string>
-    <string name="road_types_footer">Applies to every route and round trip.</string>
     <string name="road_types_explained">What the percentages mean</string>
     <string name="road_style_custom_summary">%1$s · about %2$d%% on 90+ km/h roads</string>
+    <string name="road_types_menu">Round-trip road types</string>
+    <string name="road_types_footer">Only used for round trips. Normal navigation only uses the avoid options.</string>
 </resources>

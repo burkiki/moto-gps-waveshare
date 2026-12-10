@@ -70,6 +70,7 @@ import java.util.Locale
 import top.maler.motogps.model.GCJ02Point
 import top.maler.motogps.model.PlaceSearchResult
 import top.maler.motogps.model.RouteAvoidance
+import top.maler.motogps.model.RoadStyle
 import top.maler.motogps.model.RouteRequest
 import top.maler.motogps.model.WGS84Point
 import top.maler.motogps.nav.DemoNavigationLocationSource
@@ -172,11 +173,19 @@ class AppModel(private val context: Context) {
         voiceSpeaker = null
     }
 
+    /**
+     * What a route is planned with: the road type (and custom mix) only
+     * shapes round trips; normal routes use just the avoid options.
+     */
+    val navigationAvoidance: RouteAvoidance
+        get() = if (roundTrip != null) routeAvoidance else routeAvoidance.copy(roadStyle = RoadStyle.FAST)
+
     fun changeRouteAvoidance(value: RouteAvoidance) {
         if (value == routeAvoidance) return
+        val affectsPreview = roundTrip != null || value.copy(roadStyle = RoadStyle.FAST) != navigationAvoidance
         routeAvoidance = value
         preferences.putString("route-avoid-v1", value.encode())
-        if (!isNavigationActive && selectedPlace != null && (hasRoutePreview || isPlanningRoutePreview || routePreviewFailure != null)) {
+        if (affectsPreview && !isNavigationActive && selectedPlace != null && (hasRoutePreview || isPlanningRoutePreview || routePreviewFailure != null)) {
             planRoutePreview()
         }
     }
@@ -547,7 +556,7 @@ class AppModel(private val context: Context) {
             placeResults = emptyList()
             navigationFailure = null
             roundTrip = null
-            gpxRoute = GpxRoutePlanner(client, track, { routeAvoidance })
+            gpxRoute = GpxRoutePlanner(client, track, { navigationAvoidance })
             val end = track.points.last()
             selectedPlace = PlaceSearchResult(
                 id = "gpx:${track.name.hashCode()}:${track.points.size}",
@@ -1031,7 +1040,7 @@ class AppModel(private val context: Context) {
         val provider = StopoverRouteProvider(
             client, stop.location, stop.name, baseRouteProvider(client),
             arrivalNote = str(R.string.fuel_stop_arrival, stop.name),
-        ) { routeAvoidance }
+        ) { navigationAvoidance }
         fuelStops = emptyList()
         if (!isNavigationActive) {
             stopover = provider
@@ -1044,7 +1053,7 @@ class AppModel(private val context: Context) {
         isSearchingFuel = true
         scope.launch {
             try {
-                val plan = provider.plan(RouteRequest(requestId = 1, origin = origin, destination = place.location, avoid = routeAvoidance))
+                val plan = provider.plan(RouteRequest(requestId = 1, origin = origin, destination = place.location, avoid = navigationAvoidance))
                 if (!isNavigationActive) return@launch
                 stopover = provider
                 isNavigationActive = launchRuntime(client, place, plan, origin, provider)
@@ -1073,7 +1082,7 @@ class AppModel(private val context: Context) {
         scope.launch {
             val live = baseRouteProvider(client)
             val plan = runCatching {
-                live.route(RouteRequest(requestId = 1, origin = origin, destination = place.location, isReroute = true, avoid = routeAvoidance)).route
+                live.route(RouteRequest(requestId = 1, origin = origin, destination = place.location, isReroute = true, avoid = navigationAvoidance)).route
             }.getOrNull() ?: return@launch
             if (!isNavigationActive) return@launch
             isNavigationActive = launchRuntime(client, place, plan, origin, live)
@@ -1183,7 +1192,7 @@ class AppModel(private val context: Context) {
             origin = origin,
             destination = place.location,
             destinationPoiId = place.id.ifEmpty { null },
-            avoid = routeAvoidance,
+            avoid = navigationAvoidance,
         )
         val generation = routePreviewGeneration
         routePreviewJob = scope.launch {
@@ -1192,7 +1201,7 @@ class AppModel(private val context: Context) {
                 val loop = roundTrip
                 val routes = stopover?.let { listOf(it.plan(request)) }
                     ?: gpxRoute?.let { listOf(it.plan(origin)) }
-                    ?: if (loop != null && client is DirectOsmClient) RoundTripPlanner(client).plan(origin, loop, routeAvoidance) else null
+                    ?: if (loop != null && client is DirectOsmClient) RoundTripPlanner(client).plan(origin, loop, navigationAvoidance) else null
                     ?: (client as? DirectOsmClient)?.let { osm ->
                         val plain = osm.routeOptionsWithoutTraffic(request)
                         if (hasLiveTraffic) planningStep = PlanningStep.TRAFFIC
@@ -1215,7 +1224,7 @@ class AppModel(private val context: Context) {
                 routePreviewFailure = null
                 isPlanningRoutePreview = false
                 checkRainForPreview()
-                loadRoadMixes(candidates.map { it.route })
+                if (loop != null) loadRoadMixes(candidates.map { it.route })
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -1288,7 +1297,7 @@ class AppModel(private val context: Context) {
         if (roundTrip != null && client is DirectOsmClient) {
             // Off the loop, rejoin it a little ahead instead of heading straight home.
             val points = preview.route.polyline.map { WGS84Point(longitudeDeg = it.longitudeDeg, latitudeDeg = it.latitudeDeg) }
-            gpxRoute = GpxRoutePlanner(client, GpxTrack(place.name, points, dense = true), { routeAvoidance }, basePlan = preview.route)
+            gpxRoute = GpxRoutePlanner(client, GpxTrack(place.name, points, dense = true), { navigationAvoidance }, basePlan = preview.route)
         }
         val live = stopover ?: baseRouteProvider(client)
         val started = launchRuntime(client, place, preview.route, origin, live)
@@ -1304,7 +1313,7 @@ class AppModel(private val context: Context) {
 
     /** Normal routing, or the GPX ride when one is loaded. */
     private fun baseRouteProvider(client: GatewayClient): NavigationRouteProviding =
-        gpxRoute ?: GatewayRouteProvider(client) { routeAvoidance }
+        gpxRoute ?: GatewayRouteProvider(client) { navigationAvoidance }
 
     private fun launchRuntime(
         client: GatewayClient,
