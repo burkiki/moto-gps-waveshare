@@ -446,10 +446,10 @@ class AppModel(private val context: Context) {
         if (selectedPlace?.name != query) {
             selectedPlace = null
             gpxRoute = null
-        roundTrip = null
-        stopover = null
-        stopReached = false
-        fuelStops = emptyList()
+            roundTrip = null
+            stopover = null
+            stopReached = false
+            fuelStops = emptyList()
             clearRoutePreviewState()
         }
         schedulePlaceSearch(query, delayMs = 480)
