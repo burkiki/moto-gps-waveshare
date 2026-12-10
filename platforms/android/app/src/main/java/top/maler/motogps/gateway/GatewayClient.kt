@@ -1,5 +1,7 @@
 package top.maler.motogps.gateway
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -32,12 +34,12 @@ import top.maler.motogps.model.RouteRequest
 import top.maler.motogps.model.WGS84Point
 
 sealed class GatewayException(message: String) : IOException(message) {
-    class InvalidEndpoint : GatewayException("路线网关地址无效")
+    class InvalidEndpoint : GatewayException(str(R.string.gw_invalid_endpoint))
     class Rejected(val code: String, val serverMessage: String) : GatewayException("$serverMessage（$code）")
-    class InvalidResponse : GatewayException("路线网关返回了无法识别的数据")
+    class InvalidResponse : GatewayException(str(R.string.gw_invalid_response))
     class HttpStatus(val status: Int) :
-        GatewayException(if (status == 429) "地图服务繁忙，请稍后继续" else "地图服务暂时不可用")
-    class ResponseTooLarge : GatewayException("地图分块超过大小限制")
+        GatewayException(if (status == 429) str(R.string.gw_busy) else str(R.string.gw_unavailable))
+    class ResponseTooLarge : GatewayException(str(R.string.map_tile_too_large))
 }
 
 @Serializable
@@ -67,11 +69,11 @@ val gatewayJson = Json {
  * Calls the rider's own Glimpse gateway. It never accepts or transports an
  * AMap Web service key; that stays on the server.
  */
-class GatewayClient(
+open class GatewayClient(
     val baseUrl: String,
     private val http: OkHttpClient = sharedHttpClient,
 ) {
-    suspend fun route(request: RouteRequest): RouteEnvelope {
+    open suspend fun route(request: RouteRequest): RouteEnvelope {
         val response = post("v1/routes", request, timeoutSeconds = 15)
         return response.use { decodeSuccess(it, RouteEnvelope.serializer()) }
     }
@@ -80,7 +82,7 @@ class GatewayClient(
      * Candidate routes for the preview screen. Older gateways without
      * /v1/route-options still work through their single /v1/routes result.
      */
-    suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
+    open suspend fun routeOptions(request: RouteRequest): List<RoutePlan> {
         val response = post("v1/route-options", request, timeoutSeconds = 15)
         val envelope = response.use {
             if (it.code == 404 || it.code == 405 || it.code == 501) return listOf(route(request).route)
@@ -97,7 +99,10 @@ class GatewayClient(
         return routes
     }
 
-    suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
+    /** Posted speed limits along a route; the AMap gateway sends one per route instead. */
+    open suspend fun speedLimits(plan: RoutePlan): List<top.maler.motogps.model.SpeedLimitSpan> = emptyList()
+
+    open suspend fun searchPlaces(keywords: String, near: WGS84Point?): List<PlaceSearchResult> {
         val query = keywords.trim()
         if (query.length < 2) return emptyList()
         val url = endpoint("v1/places").newBuilder().apply {
@@ -113,7 +118,7 @@ class GatewayClient(
         return envelope.places.filter { it.location.coordinateSystem == "WGS84" && it.location.isValid }
     }
 
-    suspend fun searchCities(keywords: String): List<MapCity> {
+    open suspend fun searchCities(keywords: String): List<MapCity> {
         val url = endpoint("v1/map/cities").newBuilder().addQueryParameter("keywords", keywords).build()
         val response = execute(get(url), timeoutSeconds = 20)
         val bytes = response.use {
@@ -129,7 +134,7 @@ class GatewayClient(
     }
 
     /** Raw map tile JSON, retrying 429 responses with the server's Retry-After. */
-    suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray {
+    open suspend fun mapTile(z: Int, x: Int, y: Int, maximumBytes: Int): ByteArray {
         val url = endpoint("v1/map/tiles/$z/$x/$y")
         repeat(3) { attempt ->
             val response = execute(get(url), timeoutSeconds = 15)
@@ -148,7 +153,7 @@ class GatewayClient(
         throw GatewayException.InvalidResponse()
     }
 
-    suspend fun health(): GatewayHealth {
+    open suspend fun health(): GatewayHealth {
         val request = Request.Builder().url(endpoint("healthz")).header("Cache-Control", "no-cache").get().build()
         val response = execute(request, timeoutSeconds = 10)
         val bytes = response.use {
@@ -167,13 +172,21 @@ class GatewayClient(
         return url
     }
 
-    private fun get(url: HttpUrl) = Request.Builder().url(url).header("Accept", "application/json").get().build()
+    private fun get(url: HttpUrl) = Request.Builder().url(url).header("Accept", "application/json")
+        .header("Accept-Language", acceptLanguage()).get().build()
+
+    /** Lets gateways that support it (OSM mode) answer in the rider's language. */
+    private fun acceptLanguage(): String {
+        val tag = Locale.getDefault().toLanguageTag()
+        return if (tag.startsWith("en")) tag else "$tag, en;q=0.5"
+    }
 
     private suspend fun post(path: String, body: RouteRequest, timeoutSeconds: Long): Response {
         val json = gatewayJson.encodeToString(RouteRequest.serializer(), body)
         val request = Request.Builder()
             .url(endpoint(path))
             .header("Accept", "application/json")
+            .header("Accept-Language", acceptLanguage())
             .post(json.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         return execute(request, timeoutSeconds)
@@ -204,6 +217,10 @@ class GatewayClient(
     }
 
     companion object {
+        /** The client for a saved address: built-in OSM routing or the rider's own gateway. */
+        fun create(baseUrl: String): GatewayClient =
+            if (baseUrl == GatewayConfiguration.BUILTIN_OSM) DirectOsmClient() else GatewayClient(baseUrl)
+
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         private const val MAXIMUM_JSON_BYTES = 8 * 1_024 * 1_024
 
@@ -215,7 +232,7 @@ class GatewayClient(
                 .build()
         }
 
-        private suspend fun readBounded(response: Response, maximumBytes: Int): ByteArray =
+        internal suspend fun readBounded(response: Response, maximumBytes: Int): ByteArray =
             withContext(Dispatchers.IO) {
                 val source = response.body?.source() ?: return@withContext ByteArray(0)
                 val buffer = okio.Buffer()

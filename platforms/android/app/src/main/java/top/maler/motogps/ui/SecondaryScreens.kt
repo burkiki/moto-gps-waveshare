@@ -1,5 +1,8 @@
 package top.maler.motogps.ui
 
+import top.maler.motogps.R
+import top.maler.motogps.gateway.GatewayConfiguration
+import top.maler.motogps.core.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,6 +61,16 @@ import kotlinx.coroutines.launch
 import top.maler.motogps.app.AppModel
 import top.maler.motogps.ble.BleDeviceSnapshot
 import top.maler.motogps.location.SearchLocationStatus
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.LocalGasStation
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.runtime.LaunchedEffect
+import java.text.DateFormat
+import java.util.Date
+import top.maler.motogps.nav.Ride
+import top.maler.motogps.nav.formatDistance
+import top.maler.motogps.nav.formatDuration
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,7 +86,7 @@ fun DetailScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = str(R.string.back)) }
                 },
                 actions = { actions() },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -102,23 +115,23 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
     }
     val detail = when (val c = device.connection) {
         is BleDeviceSnapshot.Connection.Connected ->
-            if (device.isReady) "圆屏已就绪，可以接收导航指引。" else "正在准备导航同步，请稍候。"
+            if (device.isReady) str(R.string.display_ready_hint) else str(R.string.display_preparing_hint)
         is BleDeviceSnapshot.Connection.Failed ->
-            if (c.message.contains("靠近") || c.message.contains("配对")) c.message else "${c.message}。请确认圆屏已开机并靠近手机。"
-        BleDeviceSnapshot.Connection.BluetoothUnavailable -> "请开启手机蓝牙。"
-        BleDeviceSnapshot.Connection.PermissionRequired -> "请允许 Glimpse 查找并连接附近的蓝牙设备。"
-        BleDeviceSnapshot.Connection.Scanning -> "请将已开机的圆屏放在手机附近。"
-        is BleDeviceSnapshot.Connection.Connecting -> c.detail ?: "请将已开机的圆屏放在手机附近。"
-        BleDeviceSnapshot.Connection.Idle -> "连接你的圆屏，在车把上查看导航。"
+            if (c.message in selfExplanatoryFailures()) c.message else str(R.string.display_failed_hint, c.message)
+        BleDeviceSnapshot.Connection.BluetoothUnavailable -> str(R.string.enable_phone_bt)
+        BleDeviceSnapshot.Connection.PermissionRequired -> str(R.string.allow_nearby_devices_hint)
+        BleDeviceSnapshot.Connection.Scanning -> str(R.string.place_display_near)
+        is BleDeviceSnapshot.Connection.Connecting -> c.detail ?: str(R.string.place_display_near)
+        BleDeviceSnapshot.Connection.Idle -> str(R.string.connect_display_hint)
     }
     val connectionActionTitle = when (device.connection) {
-        is BleDeviceSnapshot.Connection.Connected -> "断开连接"
-        BleDeviceSnapshot.Connection.Scanning -> "停止搜索"
-        is BleDeviceSnapshot.Connection.Connecting -> "取消连接"
-        is BleDeviceSnapshot.Connection.Failed -> "重新连接"
-        else -> "连接圆屏"
+        is BleDeviceSnapshot.Connection.Connected -> str(R.string.disconnect)
+        BleDeviceSnapshot.Connection.Scanning -> str(R.string.stop_searching)
+        is BleDeviceSnapshot.Connection.Connecting -> str(R.string.cancel_connecting)
+        is BleDeviceSnapshot.Connection.Failed -> str(R.string.reconnect)
+        else -> str(R.string.connect_display)
     }
-    DetailScaffold("我的圆屏", onBack) { padding ->
+    DetailScaffold(str(R.string.my_display), onBack) { padding ->
         LazyColumn(Modifier.fillMaxSize().testTag("device-details-sheet"), contentPadding = padding) {
             item(key = "header") {
                 Column(
@@ -131,9 +144,9 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
                     Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
-            section("connection", footer = "圆屏保持开机并靠近手机。首次连接会弹出蓝牙配对请求，请点“配对”。连接成功后，当前导航会自动同步。") {
+            section("connection", footer = str(R.string.connection_footer)) {
                 StatusRow(
-                    "连接状态",
+                    str(R.string.connection_status),
                     Icons.Default.Bluetooth,
                     deviceStatusText(device),
                     if (device.isReady) MotoColors.Green else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -141,15 +154,15 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
                 SectionDivider()
                 when (device.connection) {
                     BleDeviceSnapshot.Connection.PermissionRequired ->
-                        ActionRow("允许连接附近设备", Icons.Default.Bluetooth, onClick = actions.requestBluetooth)
+                        ActionRow(str(R.string.allow_nearby_devices), Icons.Default.Bluetooth, onClick = actions.requestBluetooth)
                     BleDeviceSnapshot.Connection.BluetoothUnavailable ->
-                        ActionRow("打开蓝牙设置", Icons.Outlined.Settings, onClick = actions.openBluetoothSettings)
+                        ActionRow(str(R.string.open_bt_settings), Icons.Outlined.Settings, onClick = actions.openBluetoothSettings)
                     else -> ActionRow(connectionActionTitle, Icons.Default.Bluetooth, showChevron = false, onClick = model::toggleDeviceConnection)
                 }
             }
-            section("brightness",header="屏幕亮度",footer=when {
-                !device.isReady -> "连接圆屏后同步。"
-                !device.supportsSettings -> "请更新圆屏固件以调节亮度。"
+            section("brightness",header=str(R.string.screen_brightness),footer=when {
+                !device.isReady -> str(R.string.sync_after_connect)
+                !device.supportsSettings -> str(R.string.update_fw_brightness)
                 else -> null
             }) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp)) {
@@ -157,19 +170,19 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
                     Text("${slider.toInt()}%")
                     androidx.compose.material3.Slider(value=slider, onValueChange={ slider=it },
                         onValueChangeFinished={ model.changeBrightness(slider.toInt()) }, valueRange=1f..100f,
-                        modifier=Modifier.semantics { contentDescription="圆屏亮度" })
+                        modifier=Modifier.semantics { contentDescription=str(R.string.display_brightness) })
                 }
             }
-            section("display-pages", header = "圆屏页面", footer =
-                "列表从上到下，对应圆屏从左到右。关闭的页面会被跳过。" + when {
-                    !device.isReady -> "连接圆屏后自动同步。"
-                    !device.supportsDisplayPageOrder -> "请更新圆屏固件以同步页面设置。"
+            section("display-pages", header = str(R.string.display_pages), footer =
+                str(R.string.display_pages_footer) + when {
+                    !device.isReady -> str(R.string.auto_sync_after_connect)
+                    !device.supportsDisplayPageOrder -> str(R.string.update_fw_pages)
                     else -> ""
                 }) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("导航")
-                    Text("固定第 1 页", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(str(R.string.navigation))
+                    Text(str(R.string.fixed_page_1), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 model.displayPages.forEachIndexed { index, entry ->
                     SectionDivider()
@@ -179,49 +192,49 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
                         Switch(checked = entry.visible, onCheckedChange = { model.setDisplayPage(entry.page, it) },
                             modifier = Modifier.semantics { contentDescription = entry.page.title })
                         IconButton(onClick = { model.moveDisplayPage(entry.page, -1) }, enabled = index > 0) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = "上移${entry.page.title}")
+                            Icon(Icons.Default.ArrowUpward, contentDescription = str(R.string.move_up, entry.page.title))
                         }
                         IconButton(onClick = { model.moveDisplayPage(entry.page, 1) }, enabled = index < model.displayPages.lastIndex) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = "下移${entry.page.title}")
+                            Icon(Icons.Default.ArrowDownward, contentDescription = str(R.string.move_down, entry.page.title))
                         }
                     }
                 }
             }
             section(
                 "forget",
-                footer = "换了一块圆屏或配对异常时使用。若反复配对失败，请在系统蓝牙设置里删除 Glimpse，并在圆屏上清除配对后重试。",
+                footer = str(R.string.forget_footer),
             ) {
-                ActionRow("忘记这块圆屏并重新搜索", Icons.Outlined.LinkOff, showChevron = false, onClick = model::forgetDevice)
+                ActionRow(str(R.string.forget_display), Icons.Outlined.LinkOff, showChevron = false, onClick = model::forgetDevice)
             }
-            section("location", header = "定位") {
+            section("location", header = str(R.string.location)) {
                 StatusRow(
-                    "搜索位置",
+                    str(R.string.search_location),
                     Icons.Default.MyLocation,
                     when (model.searchLocationStatus) {
-                        SearchLocationStatus.AVAILABLE -> "已获取"
-                        SearchLocationStatus.PREPARING -> "获取中"
-                        SearchLocationStatus.PERMISSION_DENIED -> "未获授权"
-                        SearchLocationStatus.UNAVAILABLE -> "暂不可用"
+                        SearchLocationStatus.AVAILABLE -> str(R.string.acquired)
+                        SearchLocationStatus.PREPARING -> str(R.string.acquiring)
+                        SearchLocationStatus.PERMISSION_DENIED -> str(R.string.not_authorized)
+                        SearchLocationStatus.UNAVAILABLE -> str(R.string.temporarily_unavailable)
                     },
                 )
                 if (model.searchLocationStatus == SearchLocationStatus.PERMISSION_DENIED) {
                     SectionDivider()
-                    ActionRow("开启定位", Icons.Outlined.Settings, onClick = actions.requestLocation)
+                    ActionRow(str(R.string.enable_location), Icons.Outlined.Settings, onClick = actions.requestLocation)
                 }
             }
             section(
                 "music",
-                header = "音乐控制",
-                footer = "授权“通知使用权”后，圆屏可显示正在播放的歌曲，并控制上一首、播放/暂停、下一首。支持提供系统媒体会话的播放器，例如网易云音乐、QQ 音乐、Spotify。Glimpse 不读取通知内容。",
+                header = str(R.string.music_control),
+                footer = str(R.string.music_control_footer),
             ) {
                 StatusRow(
-                    "圆屏控制音乐",
+                    str(R.string.display_controls_music),
                     Icons.Default.MusicNote,
-                    if (model.hasMediaAccess) "已开启" else "未开启",
+                    if (model.hasMediaAccess) str(R.string.enabled) else str(R.string.disabled),
                     if (model.hasMediaAccess) MotoColors.Green else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SectionDivider()
-                ActionRow(if (model.hasMediaAccess) "管理通知使用权" else "开启音乐控制", Icons.Outlined.Settings, onClick = actions.openNotificationAccess)
+                ActionRow(if (model.hasMediaAccess) str(R.string.manage_notification_access) else str(R.string.enable_music_control), Icons.Outlined.Settings, onClick = actions.openNotificationAccess)
             }
         }
     }
@@ -231,18 +244,18 @@ fun DeviceScreen(model: AppModel, actions: DeviceActions, onBack: () -> Unit) {
 
 @Composable
 fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
-    var address by remember { mutableStateOf(if (model.isGatewayConfigured) model.gatewayBaseUrl.orEmpty() else "") }
+    var address by remember { mutableStateOf(if (model.isGatewayConfigured && !model.isBuiltinRouting) model.gatewayBaseUrl.orEmpty() else "") }
     var message by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     var checkJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun save() {
+    fun save(target: String = address) {
         checkJob?.cancel()
         checking = false
         scope.launch {
             try {
-                model.saveGatewayAddress(address)
+                model.saveGatewayAddress(target)
                 onBack()
             } catch (error: CancellationException) {
                 throw error
@@ -253,18 +266,86 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
     }
 
     DetailScaffold(
-        "网关设置",
+        str(R.string.gateway_settings),
         onBack = { if (!model.isUpdatingGateway) onBack() },
         actions = {
             TextButton(
-                onClick = ::save,
+                onClick = { save() },
                 enabled = !model.isNavigationActive && !model.isUpdatingGateway && address.isNotBlank(),
                 modifier = Modifier.testTag("gateway-save-button"),
-            ) { Text("保存") }
+            ) { Text(str(R.string.save)) }
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = padding) {
-            section("address", header = "网关地址", footer = "填写完整的 HTTPS 根地址。例如 https://nav.example.com/moto-gps/api/，不要填高德 Key。") {
+            section("route-service", header = str(R.string.route_service), footer = str(R.string.builtin_routing_footer)) {
+                ActionRow(
+                    str(R.string.builtin_routing),
+                    Icons.Outlined.Language,
+                    subtitle = if (model.isBuiltinRouting) str(R.string.builtin_in_use) else null,
+                    enabled = !model.isNavigationActive && !model.isUpdatingGateway && !model.isBuiltinRouting,
+                    showChevron = false,
+                    onClick = { save(GatewayConfiguration.BUILTIN_OSM) },
+                )
+            }
+            if (model.isBuiltinRouting) {
+                section("tomtom", header = str(R.string.live_traffic), footer = model.tomTomKeyMessage ?: str(R.string.tomtom_footer)) {
+                    var key by remember { mutableStateOf(model.tomTomKey) }
+                    OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it.trim() },
+                        placeholder = { Text(str(R.string.tomtom_key_placeholder)) },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("tomtom-key-field"),
+                    )
+                    SectionDivider()
+                    ActionRow(
+                        str(if (key.isBlank()) R.string.tomtom_remove else R.string.tomtom_save),
+                        Icons.Outlined.Language,
+                        enabled = !model.isCheckingTomTomKey && key != model.tomTomKey,
+                        showChevron = false,
+                        onClick = { model.saveTomTomKey(key) },
+                    )
+                }
+            }
+            if (model.isBuiltinRouting) {
+                section("ride-aids", header = str(R.string.ride_aids), footer = str(R.string.ride_aids_footer)) {
+                    var range by remember { mutableStateOf(model.fuelRange.tankRangeKm.takeIf { it > 0 }?.toString().orEmpty()) }
+                    OutlinedTextField(
+                        value = range,
+                        onValueChange = { value ->
+                            range = value.filter(Char::isDigit).take(4)
+                            model.changeTankRange(range.toIntOrNull() ?: 0)
+                        },
+                        label = { Text(str(R.string.tank_range_km)) },
+                        placeholder = { Text(str(R.string.tank_range_placeholder)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("tank-range-field"),
+                    )
+                    SectionDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(Icons.Outlined.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(str(R.string.speed_cameras))
+                            Text(str(R.string.speed_cameras_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = model.speedCameraWarnings,
+                            onCheckedChange = model::changeSpeedCameraWarnings,
+                            modifier = Modifier.semantics { contentDescription = str(R.string.speed_cameras) },
+                        )
+                    }
+                }
+            }
+            section("address", header = str(R.string.gateway_address), footer = str(R.string.gateway_address_footer)) {
                 OutlinedTextField(
                     value = address,
                     onValueChange = {
@@ -273,16 +354,16 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
                         checking = false
                         message = null
                     },
-                    placeholder = { Text("https://你的网关地址/") },
+                    placeholder = { Text(str(R.string.gateway_placeholder)) },
                     enabled = !model.isUpdatingGateway,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("gateway-address-field"),
                 )
             }
-            section("check", footer = "连接测试只检查网关状态；真实搜索、导航和地图还需要相应服务可用。") {
+            section("check", footer = str(R.string.gateway_check_footer)) {
                 ActionRow(
-                    "测试连接",
+                    str(R.string.test_connection),
                     Icons.Outlined.Language,
                     enabled = !checking && !model.isUpdatingGateway && address.isNotBlank(),
                     showChevron = false,
@@ -309,12 +390,74 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
                 }
             }
             section("notes") {
-                BodyText("保存后立即生效，无需重新安装。更换地址会清空当前搜索并暂停地图下载，已下载的地图仍会保留。")
+                BodyText(str(R.string.gateway_save_hint))
                 SectionDivider()
-                BodyText("地点、路线和定位请求将发送到这个地址，请使用你信任的网关。")
+                BodyText(str(R.string.gateway_trust_hint))
             }
             if (model.isNavigationActive) {
-                section("navigation-active") { BodyText("请先结束导航，再更换网关地址。") }
+                section("navigation-active") { BodyText(str(R.string.end_nav_before_gateway)) }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------- road types
+
+/** Which roads routes and round trips prefer, and what the percentages mean. */
+@Composable
+fun RoadTypesScreen(model: AppModel, onBack: () -> Unit) {
+    DetailScaffold(str(R.string.road_types_menu), onBack) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            section("road-type", header = str(R.string.road_style), footer = str(R.string.road_types_footer)) {
+                RoadStyleChips(model)
+            }
+            section("explained", header = str(R.string.road_types_explained)) {
+                BodyText(str(R.string.road_style_info_1))
+                SectionDivider()
+                BodyText(str(R.string.road_style_info_2))
+                SectionDivider()
+                BodyText(str(R.string.road_style_info_3))
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------- ride log
+
+@Composable
+fun RidesScreen(model: AppModel, onExport: (Ride) -> Unit, onBack: () -> Unit) {
+    LaunchedEffect(Unit) { model.loadRides() }
+    DetailScaffold(str(R.string.ride_log), onBack) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            if (model.rides.isEmpty()) {
+                section("empty") { BodyText(str(R.string.ride_log_empty)) }
+            }
+            model.rides.forEach { ride ->
+                section("ride-${ride.id}") {
+                    val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ride.startedAtMs))
+                    ActionRow(ride.name, Icons.Outlined.Timeline, subtitle = date, showChevron = false)
+                    SectionDivider()
+                    BodyText(
+                        str(
+                            R.string.ride_summary,
+                            formatDistance(ride.distanceM),
+                            formatDuration(ride.movingS),
+                            ride.averageMovingKph.toInt(),
+                            ride.maxSpeedKph.toInt(),
+                        ),
+                    )
+                    SectionDivider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { onExport(ride) }) {
+                            Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(" " + str(R.string.gpx_export))
+                        }
+                        TextButton(onClick = { model.deleteRide(ride) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MotoColors.Red, modifier = Modifier.size(18.dp))
+                            Text(" " + str(R.string.delete), color = MotoColors.Red)
+                        }
+                    }
+                }
             }
         }
     }
@@ -323,36 +466,51 @@ fun GatewaySettingsScreen(model: AppModel, onBack: () -> Unit) {
 // ------------------------------------------------------------- data use
 
 @Composable
-fun DataUseScreen(onBack: () -> Unit) {
+fun DataUseScreen(builtinRouting: Boolean, liveTraffic: Boolean = false, onBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    DetailScaffold("隐私与数据", onBack) { padding ->
+    DetailScaffold(str(R.string.privacy_data), onBack) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-            section("location", header = "位置与路线") {
-                BodyText("地点搜索、规划和重新规划路线时，搜索内容、起终点及所需位置会发送给配置的导航服务。使用高德服务时，网关会再将所需信息发送给高德。在线周边地图请求也会透露所查看的区域。")
+            section("location", header = str(R.string.location_and_routes)) {
+                BodyText(str(if (builtinRouting) R.string.privacy_location_builtin else R.string.privacy_location_1))
+                if (builtinRouting) {
+                    SectionDivider()
+                    BodyText(str(R.string.privacy_weather_traffic) + if (liveTraffic) " " + str(R.string.privacy_tomtom) else "")
+                    SectionDivider()
+                    BodyText(str(R.string.privacy_open_meteo_overpass))
+                    SectionDivider()
+                    BodyText(str(R.string.privacy_ride_log))
+                }
                 SectionDivider()
-                BodyText("导航期间，定位用于更新路线和圆屏指引；锁屏或切换应用后，通知栏会显示“骑行导航”并继续导航。结束导航会停止导航定位。可在系统设置中调整权限。")
+                BodyText(str(R.string.privacy_location_2))
             }
-            section("bluetooth", header = "蓝牙与音乐") {
-                BodyText("连接圆屏后，导航、速度及周边地图通过加密的蓝牙连接同步。开启“通知使用权”后，正在播放的曲名、歌手和播放状态也会同步到圆屏，圆屏可控制上一首、播放或暂停、下一首。")
+            section("bluetooth", header = str(R.string.bluetooth_and_music)) {
+                BodyText(str(R.string.privacy_bt_1))
                 SectionDivider()
-                BodyText("音乐信息不发送到 Glimpse 的导航服务器，也不读取通知内容。不开启音乐控制不影响地点搜索和导航。")
+                BodyText(str(R.string.privacy_bt_2))
             }
-            section("storage", header = "存储与清理") {
-                BodyText("最近地点、已连接圆屏的蓝牙地址和下载地图保存在手机上。首页可清空最近搜索；地图与离线下载页面可删除下载包、清理临时缓存。卸载 App 会移除它的本地数据。")
+            section("storage", header = str(R.string.storage_cleanup)) {
+                BodyText(str(R.string.privacy_storage_1))
                 SectionDivider()
-                BodyText("服务器访问日志可能保留 IP、请求时间、搜索词、位置参数及地图区域。记录范围、轮转和保留期限由部署方的实际配置及隐私政策说明；这不等于数据只在手机上保存。")
+                BodyText(str(R.string.privacy_storage_2))
             }
-            section("third-party", header = "第三方服务", footer = "手机上的路线全览由 App 本地绘制；圆屏周边道路与建筑使用 OpenStreetMap / Protomaps 数据。") {
-                ActionRow("高德隐私政策", onClick = { uriHandler.openUri("https://lbs.amap.com/home/privacy/") })
+            section("third-party", header = str(R.string.third_party_services), footer = str(R.string.third_party_footer)) {
+                ActionRow(str(R.string.amap_privacy), onClick = { uriHandler.openUri("https://lbs.amap.com/home/privacy/") })
                 SectionDivider()
-                ActionRow("OpenStreetMap 数据与许可", onClick = { uriHandler.openUri("https://www.openstreetmap.org/copyright") })
+                ActionRow(str(R.string.osm_license), onClick = { uriHandler.openUri("https://www.openstreetmap.org/copyright") })
                 SectionDivider()
-                ActionRow("Protomaps 地图数据", onClick = { uriHandler.openUri("https://protomaps.com") })
+                ActionRow(str(R.string.protomaps_data), onClick = { uriHandler.openUri("https://protomaps.com") })
             }
         }
     }
 }
 
 @Composable
-fun DeleteIcon() = Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除", tint = MotoColors.Red)
+fun DeleteIcon() = Icon(Icons.Outlined.DeleteOutline, contentDescription = str(R.string.delete), tint = MotoColors.Red)
 
+/** Failure messages that already tell the rider what to do. */
+private fun selfExplanatoryFailures(): Set<String> = setOf(
+    str(R.string.ble_encryption_required),
+    str(R.string.ble_pair_incomplete),
+    str(R.string.ble_pair_failed),
+    str(R.string.ble_tap_pair),
+)

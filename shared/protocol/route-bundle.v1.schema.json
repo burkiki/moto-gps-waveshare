@@ -46,7 +46,8 @@
           "maxLength": 96
         },
         "provider": {
-          "const": "amap"
+          "enum": ["amap", "osm"],
+          "description": "amap: AMap (mainland China). osm: OpenStreetMap routing (Valhalla) for Europe and elsewhere."
         },
         "coordinate_system": {
           "const": "GCJ-02",

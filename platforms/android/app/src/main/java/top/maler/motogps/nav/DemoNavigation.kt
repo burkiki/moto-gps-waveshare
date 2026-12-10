@@ -1,5 +1,7 @@
 package top.maler.motogps.nav
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.os.SystemClock
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -88,7 +90,7 @@ class JinanDemoFixture private constructor(document: Document) {
     companion object {
         const val ASSET_NAME = "jinan_big_data_to_inspur.json"
         const val FALLBACK_PROVIDER = "openstreetmap-demo-fallback"
-        const val ROAD_ATTRIBUTION = "道路 © OpenStreetMap contributors"
+        val ROAD_ATTRIBUTION: String get() = str(R.string.road_attribution)
         private val fixtureJson = Json { ignoreUnknownKeys = true }
 
         fun parse(json: String): JinanDemoFixture =

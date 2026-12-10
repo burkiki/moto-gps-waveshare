@@ -1,5 +1,7 @@
 package top.maler.motogps.nav
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +16,7 @@ import top.maler.motogps.model.GCJ02Point
 import top.maler.motogps.model.NavigationFix
 import top.maler.motogps.model.RoutePlan
 import top.maler.motogps.model.RouteRequest
+import top.maler.motogps.model.SpeedLimitSpan
 import top.maler.motogps.model.WGS84Point
 
 /**
@@ -26,6 +29,8 @@ class SharedNavigationRuntime(
     private val locationSource: NavigationLocationSource,
     private val routeProvider: NavigationRouteProviding,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Fills in posted limits when the route itself carries none (built-in routing). */
+    private val speedLimitProvider: (suspend (RoutePlan) -> List<SpeedLimitSpan>)? = null,
 ) {
     var onSnapshot: ((NavCoreSnapshot) -> Unit)? = null
     var onFailure: ((String) -> Unit)? = null
@@ -40,7 +45,37 @@ class SharedNavigationRuntime(
     /** The accepted route may change after a reroute; offline downloads follow it. */
     val activeRoutePolyline: List<GCJ02Point> get() = activeRoute?.plan?.polyline ?: emptyList()
 
-    val snapshot: NavCoreSnapshot get() = bridge.snapshot
+    val snapshot: NavCoreSnapshot get() = enriched(bridge.snapshot)
+
+    /** The route NavCore is following, with phone-only extras such as spoken text. */
+    val activePlan: RoutePlan? get() = activeRoute?.plan
+
+    private var speedLimits: Pair<String, List<SpeedLimitSpan>>? = null
+    private var speedLimitJob: Job? = null
+
+    private fun enriched(snapshot: NavCoreSnapshot): NavCoreSnapshot {
+        if (snapshot.speedLimitKph > 0) return snapshot
+        val (routeId, spans) = speedLimits ?: return snapshot
+        if (routeId != snapshot.routeId) return snapshot
+        val kph = SpeedLimitLookup.at(spans, snapshot.routeProgressM)
+        return if (kph > 0) snapshot.copy(speedLimitKph = kph) else snapshot
+    }
+
+    private fun loadSpeedLimits(plan: RoutePlan) {
+        val provider = speedLimitProvider ?: return
+        speedLimitJob?.cancel()
+        speedLimits = null
+        speedLimitJob = scope.launch {
+            try {
+                val spans = provider(plan)
+                if (!closed && activeRoute?.plan?.routeId == plan.routeId) speedLimits = plan.routeId to spans
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // No limits: the display simply shows none, as before.
+            }
+        }
+    }
 
     private data class ActiveRoute(
         val plan: RoutePlan,
@@ -62,7 +97,7 @@ class SharedNavigationRuntime(
                 onFailure = { message -> onFailure?.invoke(message) },
             )
         } catch (error: Exception) {
-            onFailure?.invoke(error.message ?: "无法启动定位")
+            onFailure?.invoke(error.message ?: str(R.string.loc_start_failed))
             this.destinationPoiId = null
             publish(bridge.cancelNavigation())
             return false
@@ -84,6 +119,9 @@ class SharedNavigationRuntime(
         tickJob = null
         networkJobs.values.forEach { it.cancel() }
         networkJobs.clear()
+        speedLimitJob?.cancel()
+        speedLimitJob = null
+        speedLimits = null
         activeRoute = null
         destinationPoiId = null
         publish(bridge.cancelNavigation())
@@ -129,7 +167,7 @@ class SharedNavigationRuntime(
 
     private fun publish(commands: List<NavCoreCommand>) {
         if (closed) return
-        onSnapshot?.invoke(bridge.snapshot)
+        onSnapshot?.invoke(snapshot)
         execute(commands)
     }
 
@@ -191,6 +229,7 @@ class SharedNavigationRuntime(
                     bridge.snapshot.routeId == envelope.route.routeId
                 ) {
                     activeRoute = ActiveRoute(envelope.route, request.origin, request.destination, request.destinationPoiId)
+                    loadSpeedLimits(envelope.route)
                 }
                 publish(commands)
             } catch (error: CancellationException) {
@@ -198,7 +237,7 @@ class SharedNavigationRuntime(
             } catch (error: Exception) {
                 if (closed) return@launch
                 publish(bridge.rejectRoute(request.requestId, retryable = true, receivedAtMs = clock()))
-                onFailure?.invoke(error.message ?: "路线规划失败")
+                onFailure?.invoke(error.message ?: str(R.string.route_failed))
             } finally {
                 // A cancelled job from an earlier session must not unregister
                 // a newer request that reuses its request ID.
@@ -254,5 +293,23 @@ class SharedNavigationRuntime(
         }
         networkJobs[request.requestId] = job
         job.start()
+    }
+}
+
+object SpeedLimitLookup {
+    /** The posted limit at [offsetM], or 0 where none is known. Spans are sorted. */
+    fun at(spans: List<SpeedLimitSpan>, offsetM: Double): Int {
+        var low = 0
+        var high = spans.size - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val span = spans[mid]
+            when {
+                offsetM < span.startOffsetM -> high = mid - 1
+                offsetM >= span.endOffsetM -> low = mid + 1
+                else -> return span.kph
+            }
+        }
+        return 0
     }
 }

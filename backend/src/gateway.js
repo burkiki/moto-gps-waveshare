@@ -8,6 +8,7 @@ import { validateCityKeywords } from "./amap-cities.js";
 
 const DEFAULT_MAX_BODY_BYTES = 8192;
 const RATE_WINDOW_MS = 60_000;
+const LIVE_MODES = new Set(["amap", "osm"]);
 
 class BodyReadError extends Error {
   constructor(code, message) {
@@ -190,6 +191,8 @@ export function createGateway({
 
   return createServer(async (request, response) => {
     const requestUrl = new URL(request.url ?? "/", "http://gateway.local");
+    // Lets language-aware providers (OSM) answer in the rider's language.
+    const providerOptions = { acceptLanguage: String(request.headers["accept-language"] ?? "").slice(0, 200) };
 
     if (request.method === "OPTIONS") {
       setCommonHeaders(response, allowedOrigin);
@@ -204,10 +207,11 @@ export function createGateway({
         200,
         {
           status: "ok",
-          ready_for_live_navigation: providerMode === "amap",
+          ready_for_live_navigation: LIVE_MODES.has(providerMode),
           provider: providerMode,
           capabilities: {
-            route_planning: providerMode === "amap",
+            route_planning: LIVE_MODES.has(providerMode),
+            // The OSM router has no live traffic feed.
             route_traffic: providerMode === "amap",
             // Route Planning v2 exposes neither legal road speed limits nor
             // live signal phases. API readiness must not imply those feeds.
@@ -249,7 +253,7 @@ export function createGateway({
           }
           const keywords = validateCityKeywords(requestUrl.searchParams.get("keywords"));
           if (typeof provider.searchCities !== "function") throw new BodyReadError("SERVER_MISCONFIGURED", "city search is unavailable");
-          result = await provider.searchCities({ keywords });
+          result = await provider.searchCities({ keywords }, providerOptions);
         }
         if (isMapTile) await sendMapTile(request, response, result, allowedOrigin);
         else sendJson(response, 200, result, allowedOrigin);
@@ -287,7 +291,7 @@ export function createGateway({
       }
       try {
         const query = validatePlaceQuery(requestUrl);
-        const result = await provider.searchPlaces(query);
+        const result = await provider.searchPlaces(query, providerOptions);
         sendJson(response, 200, result, allowedOrigin);
       } catch (error) {
         const publicError = safeError(error);
@@ -339,8 +343,8 @@ export function createGateway({
       validateRouteRequest(body);
       if (requestUrl.pathname === "/v1/route-options") {
         const routes = typeof provider.planRouteOptions === "function"
-          ? await provider.planRouteOptions(body)
-          : [await provider.planRoute(body)];
+          ? await provider.planRouteOptions(body, providerOptions)
+          : [await provider.planRoute(body, providerOptions)];
         sendJson(
           response,
           200,
@@ -348,7 +352,7 @@ export function createGateway({
           allowedOrigin,
         );
       } else {
-        const route = await provider.planRoute(body);
+        const route = await provider.planRoute(body, providerOptions);
         sendJson(
           response,
           200,

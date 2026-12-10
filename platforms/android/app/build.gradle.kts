@@ -34,13 +34,18 @@ android {
         applicationId = "top.maler.motogps"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.4.1"
+        // Release builds from CI pass a rising code and the tag's version, so
+        // updates (Obtainium, adb) install over the previous release.
+        versionCode = (findProperty("motoVersionCode") as String?)?.toInt() ?: 10
+        versionName = (findProperty("motoVersionName") as String?) ?: "0.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUNDLED_GATEWAY_BASE_URL", "\"$bundledGatewayBaseUrl\"")
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            // Release APKs for phones pass -PmotoAbis=arm64-v8a: the map engine
+            // adds ~13 MB per ABI. Default keeps emulators and older phones.
+            abiFilters += ((findProperty("motoAbis") as String?) ?: "arm64-v8a,armeabi-v7a,x86_64")
+                .split(',').map(String::trim).filter(String::isNotEmpty)
         }
         externalNativeBuild {
             cmake {
@@ -170,6 +175,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.maplibre.android)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

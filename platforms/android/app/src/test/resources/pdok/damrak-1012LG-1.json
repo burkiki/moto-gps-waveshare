@@ -1,0 +1,88 @@
+{
+  "response":{
+    "numFound":373698,
+    "start":0,
+    "maxScore":11.140712,
+    "numFoundExact":true,
+    "docs":[{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 1, 1012LG Amsterdam",
+      "id":"adr-8f4d573be765b4c80dd635ba73747903",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89803846 52.37714446)",
+      "huisnummer":1,
+      "straatnaam":"Damrak"
+    },{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 8-1, 1012LG Amsterdam",
+      "id":"adr-f0a52caf1667bf1d71ad2b8bb9a7ab01",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89767196 52.3768951)",
+      "huisnummer":8,
+      "straatnaam":"Damrak"
+    },{
+      "type":"postcode",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak, 1012LG Amsterdam",
+      "id":"pcd-b0eafdc15ce2100d9c9d6f0e5d49aff8",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89765781 52.37687396)",
+      "straatnaam":"Damrak"
+    },{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 8-H, 1012LG Amsterdam",
+      "id":"adr-3d5ee2a0d54e85ffb04a5908eeededfd",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89767196 52.3768951)",
+      "huisnummer":8,
+      "straatnaam":"Damrak"
+    },{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 11-H, 1012LG Amsterdam",
+      "id":"adr-27e5f1867deb3988a26b9846ac3148fa",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89754099 52.37678671)",
+      "huisnummer":11,
+      "straatnaam":"Damrak"
+    },{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 12-H, 1012LG Amsterdam",
+      "id":"adr-575107caa3d94e518bae6ff8febf34d1",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89748265 52.37675052)",
+      "huisnummer":12,
+      "straatnaam":"Damrak"
+    },{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 5, 1012LG Amsterdam",
+      "id":"adr-85feacee577605a8efb24661ebf649f8",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89803846 52.37714446)",
+      "huisnummer":5,
+      "straatnaam":"Damrak"
+    },{
+      "type":"adres",
+      "woonplaatsnaam":"Amsterdam",
+      "weergavenaam":"Damrak 6, 1012LG Amsterdam",
+      "id":"adr-366ad43b3a0954b159415d1cbd3046f8",
+      "gemeentenaam":"Amsterdam",
+      "postcode":"1012LG",
+      "centroide_ll":"POINT(4.89780344 52.37695856)",
+      "huisnummer":6,
+      "straatnaam":"Damrak"
+    }]
+  }
+}

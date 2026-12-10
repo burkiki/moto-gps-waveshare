@@ -7,6 +7,7 @@ import top.maler.motogps.gateway.GatewayClient
 import top.maler.motogps.model.NavigationFix
 import top.maler.motogps.model.RouteEnvelope
 import top.maler.motogps.model.RoutePlan
+import top.maler.motogps.model.RouteAvoidance
 import top.maler.motogps.model.RouteRequest
 
 fun interface NavigationRouteProviding {
@@ -22,8 +23,12 @@ interface NavigationLocationSource {
 
 class NavigationSourceException(message: String) : Exception(message)
 
-class GatewayRouteProvider(private val client: GatewayClient) : NavigationRouteProviding {
-    override suspend fun route(request: RouteRequest): RouteEnvelope = client.route(request)
+class GatewayRouteProvider(
+    private val client: GatewayClient,
+    private val avoidance: () -> RouteAvoidance = { RouteAvoidance() },
+) : NavigationRouteProviding {
+    // Reroutes keep the rider's avoid choices, so a detour never adds a motorway.
+    override suspend fun route(request: RouteRequest): RouteEnvelope = client.route(request.copy(avoid = avoidance()))
 }
 
 object TrafficRefreshPolicy {

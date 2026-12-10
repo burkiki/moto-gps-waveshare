@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -131,10 +132,27 @@ fun StatusRow(title: String, icon: ImageVector, value: String, valueColor: Color
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = valueColor, textAlign = TextAlign.End)
+        if (value.length > SHORT_STATUS_CHARS) {
+            // A long value (status sentences, longer translations) goes under the
+            // title: side by side it squeezed the title to one letter per line.
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
+            }
+        } else {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = valueColor,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(max = 160.dp),
+            )
+        }
     }
 }
+
+private const val SHORT_STATUS_CHARS = 16
 
 @Composable
 fun BodyText(text: String, modifier: Modifier = Modifier) {

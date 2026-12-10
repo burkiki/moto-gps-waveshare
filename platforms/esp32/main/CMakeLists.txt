@@ -51,3 +51,15 @@ target_compile_options(${COMPONENT_LIB} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
 )
+
+# Round-display language: idf.py -DMOTO_UI_LANGUAGE=nl build (en default, nl, zh).
+if(NOT DEFINED MOTO_UI_LANGUAGE)
+    set(MOTO_UI_LANGUAGE "en")
+endif()
+if(MOTO_UI_LANGUAGE STREQUAL "nl")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MOTO_UI_LANGUAGE_NL=1)
+elseif(MOTO_UI_LANGUAGE STREQUAL "zh")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MOTO_UI_LANGUAGE_ZH=1)
+elseif(NOT MOTO_UI_LANGUAGE STREQUAL "en")
+    message(FATAL_ERROR "MOTO_UI_LANGUAGE must be en, nl or zh")
+endif()

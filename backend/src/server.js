@@ -8,6 +8,7 @@ import { createAmapCitiesProvider } from "./amap-cities.js";
 import { createMapTileProvider } from "./map-tiles.js";
 import { transformAmapRouteOptionsV2, transformAmapRouteV2 } from "./amap-transformer.js";
 import { createGateway } from "./gateway.js";
+import { createPhotonProvider, createValhallaProvider } from "./osm-provider.js";
 
 // restapi.amap.com publishes AAAA records, and an overseas VPS often has no
 // IPv6 route and over 250 ms of RTT to AMap. Node's happy-eyeballs then aborts
@@ -56,6 +57,22 @@ function createDisabledProvider() {
   };
 }
 
+function createOsmProviderFromEnv(env) {
+  const timeout = (name) => (env[name] === undefined ? undefined : Number(env[name]));
+  return {
+    ...createValhallaProvider({
+      endpoint: env.MOTO_OSM_ROUTER_URL || undefined,
+      costing: env.MOTO_OSM_COSTING || undefined,
+      language: env.MOTO_OSM_LANGUAGE || undefined,
+      timeoutMs: timeout("MOTO_OSM_ROUTER_TIMEOUT_MS"),
+    }),
+    ...createPhotonProvider({
+      endpoint: env.MOTO_OSM_GEOCODER_URL || undefined,
+      timeoutMs: timeout("MOTO_OSM_GEOCODER_TIMEOUT_MS"),
+    }),
+  };
+}
+
 async function main() {
   const providerMode = process.env.MOTO_PROVIDER ?? "fixture";
   let provider;
@@ -69,6 +86,8 @@ async function main() {
       ...createAmapPlacesProvider({ key }),
       ...createAmapCitiesProvider({ key }),
     };
+  } else if (providerMode === "osm") {
+    provider = createOsmProviderFromEnv(process.env);
   } else if (providerMode === "fixture") {
     provider = await createFixtureProvider();
   } else if (providerMode === "disabled") {
@@ -79,7 +98,7 @@ async function main() {
   const port = Number(process.env.PORT ?? 8787);
   const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
   const mapProvider = createMapTileProvider({
-    url: process.env.MOTO_MAP_PMTILES_URL ?? (providerMode === "amap" ? "auto" : "disabled"),
+    url: process.env.MOTO_MAP_PMTILES_URL ?? (providerMode === "amap" || providerMode === "osm" ? "auto" : "disabled"),
     cacheDirectory: process.env.MOTO_MAP_CACHE_DIR,
     maximumCacheBytes: process.env.MOTO_MAP_CACHE_MAX_BYTES === undefined
       ? undefined : Number(process.env.MOTO_MAP_CACHE_MAX_BYTES),

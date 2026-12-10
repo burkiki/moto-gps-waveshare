@@ -1,6 +1,8 @@
 package top.maler.motogps.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,7 +17,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import top.maler.motogps.app.AppModel
 
-enum class Overlay { CAMERA, DEVICE, MAPS, GATEWAY, DATA_USE }
+enum class Overlay { CAMERA, DEVICE, MAPS, GATEWAY, DATA_USE, RIDES, ROAD_TYPES }
 
 private enum class MainScreen { HOME, ROUTE_PREVIEW, ACTIVE_NAVIGATION }
 
@@ -46,6 +48,18 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
     }
     LaunchedEffect(screen) { if (screen != MainScreen.HOME) focusManager.clearFocus() }
 
+    val importGpx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(model::importGpx)
+    }
+    val exportGpx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        uri?.let(model::exportGpx)
+    }
+    var exportingRide by remember { androidx.compose.runtime.mutableStateOf<top.maler.motogps.nav.Ride?>(null) }
+    val exportRide = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        val ride = exportingRide
+        if (uri != null && ride != null) model.exportRide(ride, uri)
+        exportingRide = null
+    }
     val actions = ScreenActions(
         openCamera = { focusManager.clearFocus(); overlay = Overlay.CAMERA },
         openDevice = { focusManager.clearFocus(); overlay = Overlay.DEVICE },
@@ -54,6 +68,10 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
         openDataUse = { overlay = Overlay.DATA_USE },
         openAppSettings = platform.openAppSettings,
         requestLocation = platform.requestLocation,
+        importGpx = { importGpx.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream", "*/*")) },
+        exportGpx = { exportGpx.launch(gpxFileName(model.selectedPlace?.name ?: model.activeDestinationName)) },
+        openRides = { overlay = Overlay.RIDES },
+        openRoadTypes = { focusManager.clearFocus(); overlay = Overlay.ROAD_TYPES },
     )
 
     // A ride keeps running in the background; Back never ends it silently.
@@ -80,7 +98,15 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
             )
             Overlay.MAPS -> MapDownloadsScreen(model) { overlay = null }
             Overlay.GATEWAY -> GatewaySettingsScreen(model) { overlay = null }
-            Overlay.DATA_USE -> DataUseScreen { overlay = null }
+            Overlay.DATA_USE -> DataUseScreen(model.isBuiltinRouting, model.hasLiveTraffic) { overlay = null }
+            Overlay.ROAD_TYPES -> RoadTypesScreen(model) { overlay = null }
+            Overlay.RIDES -> RidesScreen(
+                model,
+                onExport = { ride ->
+                    exportingRide = ride
+                    exportRide.launch(gpxFileName(ride.name + " " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(ride.startedAtMs))))
+                },
+            ) { overlay = null }
             null -> when (currentScreen) {
                 MainScreen.HOME -> HomeScreen(model, actions, searchFocus)
                 MainScreen.ROUTE_PREVIEW -> RoutePreviewScreen(model, actions) {
@@ -93,3 +119,6 @@ fun MotoApp(model: AppModel, platform: PlatformActions) {
 }
 
 private fun mutableStateOfOverlay() = androidx.compose.runtime.mutableStateOf<Overlay?>(null)
+
+private fun gpxFileName(name: String): String =
+    name.replace(Regex("""[\\/:*?"<>|]"""), " ").trim().take(60).ifEmpty { "route" } + ".gpx"

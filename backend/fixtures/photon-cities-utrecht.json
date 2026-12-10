@@ -1,0 +1,95 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 419203,
+    "osm_key": "boundary",
+    "osm_value": "administrative",
+    "type": "city",
+    "name": "Utrecht",
+    "state": "Utrecht",
+    "country": "Nederland",
+    "countrycode": "NL",
+    "extra": {
+     "admin_level": "8"
+    },
+    "extent": [
+     4.970096,
+     52.1420506,
+     5.195155,
+     52.026282
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.0988034,
+     52.0841923
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 1433619,
+    "osm_key": "place",
+    "osm_value": "city",
+    "type": "city",
+    "name": "Utrecht",
+    "state": "Utrecht",
+    "country": "Nederland",
+    "countrycode": "NL",
+    "extra": {
+     "admin_level": "10"
+    },
+    "extent": [
+     5.0041822,
+     52.1356715,
+     5.195155,
+     52.026282
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.1215634,
+     52.0907006
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 419184,
+    "osm_key": "boundary",
+    "osm_value": "administrative",
+    "type": "city",
+    "name": "Utrechtse Heuvelrug",
+    "state": "Utrecht",
+    "country": "Nederland",
+    "countrycode": "NL",
+    "extra": {
+     "admin_level": "8"
+    },
+    "extent": [
+     5.2469899,
+     52.0865677,
+     5.5293813,
+     51.9707302
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.3948843,
+     52.0286536
+    ]
+   }
+  }
+ ]
+}

@@ -58,6 +58,33 @@ alerts. New authentication schemes require matching client changes. GET search U
 search terms and precise locations, and tile paths reveal an area; reverse-proxy access logs may keep
 these. Verify rotation, backups, retention and privacy disclosures. Do not claim zero collection or log keys.
 
+## Europe and other regions outside China (`MOTO_PROVIDER=osm`)
+
+AMap only covers mainland China. Set `MOTO_PROVIDER=osm` to use OpenStreetMap services instead; no API key
+is needed:
+
+```sh
+MOTO_PROVIDER=osm WEB_ORIGIN=https://YOUR-DOMAIN node src/server.js
+```
+
+| Function | Service | Variable (default) |
+| --- | --- | --- |
+| Routing, up to three alternatives, turn instructions | [Valhalla](https://github.com/valhalla/valhalla), `motorcycle` costing | `MOTO_OSM_ROUTER_URL` (`https://valhalla1.openstreetmap.de`), `MOTO_OSM_COSTING` (`motorcycle`; also `auto`, `motor_scooter`) |
+| Place search and city download bounds | [Photon](https://github.com/komoot/photon) | `MOTO_OSM_GEOCODER_URL` (`https://photon.komoot.io`) |
+| Surrounding map | Protomaps (same as AMap mode, worldwide) | `MOTO_MAP_PMTILES_URL` (`auto`) |
+
+- Turn instructions follow the phone's language (the app sends `Accept-Language`); `MOTO_OSM_LANGUAGE`
+  (`en-US`) is the fallback. Dutch, English, German, French and most European languages are supported.
+- Routes report `provider: "osm"` and an empty `traffic` array: there is **no live traffic**, and
+  `/healthz` reports `route_traffic: false`. Coordinates use the same `GCJ-02` field, which is identical to
+  WGS84 outside mainland China, so the app and round display need no changes.
+- The default servers are free community services run by FOSSGIS and Komoot with fair-use policies and no
+  uptime guarantee. Public Photon can be slow (tens of seconds from some data centres), which makes
+  search-as-you-type time out. For regular use, run your own Valhalla and Photon (both have Docker images
+  with Europe extracts) or a commercial host, and point the two variables at them.
+- Motorcycle costing avoids roads tagged as closed to motorcycles where OSM has that data; check local
+  rules yourself.
+
 ## API
 
 | Endpoint | Purpose |

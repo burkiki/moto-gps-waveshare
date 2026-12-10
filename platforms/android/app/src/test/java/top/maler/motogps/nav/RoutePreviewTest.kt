@@ -4,7 +4,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import top.maler.motogps.TestStrings
 import top.maler.motogps.model.GCJ02Point
 import top.maler.motogps.model.RouteEnvelope
 import top.maler.motogps.model.RoutePlan
@@ -14,6 +16,8 @@ import top.maler.motogps.model.TrafficSegment
 import top.maler.motogps.model.WGS84Point
 
 class RoutePreviewTest {
+    @Before fun strings() = TestStrings.install()
+
     private fun plan(
         id: String = "route-a",
         distance: Double = 12_345.0,
@@ -33,14 +37,14 @@ class RoutePreviewTest {
             0,
             plan(traffic = listOf(TrafficSegment(0.0, 2_000.0, TrafficLevel.CONGESTED))),
         )
-        assertEquals("推荐路线", congested.title)
+        assertEquals("Recommended route", congested.title)
         assertEquals("12.3 km", congested.distanceText)
-        assertEquals("26 分钟", congested.durationText)
+        assertEquals("26 min", congested.durationText)
         assertEquals(TrafficSummary.HEAVY, congested.trafficSummary)
 
         val slow = RoutePreviewCandidate(1, plan(duration = 4_000, traffic = listOf(TrafficSegment(0.0, 2_500.0, TrafficLevel.SLOW))))
-        assertEquals("备选路线一", slow.title)
-        assertEquals("1 小时 7 分", slow.durationText)
+        assertEquals("Alternative route 1", slow.title)
+        assertEquals("1 h 7 min", slow.durationText)
         assertEquals(TrafficSummary.PARTIAL, slow.trafficSummary)
         assertEquals(TrafficSummary.NONE, RoutePreviewCandidate(2, plan()).trafficSummary)
         assertEquals("850 m", RoutePreviewCandidate(2, plan(distance = 850.0)).distanceText)
@@ -91,7 +95,7 @@ class RoutePreviewTest {
         assertEquals("--", formatDistance(0.0))
         assertEquals("1.5 km", formatDistance(1_500.0))
         assertEquals("--", formatDuration(0))
-        assertEquals("1分钟", formatDuration(20))
-        assertEquals("1时5分", formatDuration(3_900))
+        assertEquals("1 min", formatDuration(20))
+        assertEquals("1h5m", formatDuration(3_900))
     }
 }

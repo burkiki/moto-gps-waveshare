@@ -1,5 +1,6 @@
 package top.maler.motogps.service
 
+import top.maler.motogps.core.str
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -126,7 +127,7 @@ class NavigationForegroundService : Service() {
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
-            .addAction(0, "结束导航", end)
+            .addAction(0, str(R.string.end_navigation), end)
             .build()
     }
 
@@ -167,17 +168,17 @@ class NavigationForegroundService : Service() {
         }
 
         private fun notificationText(model: AppModel): Pair<String, String> {
-            val title = if (model.isDemoActive) "演示导航 · ${model.activeDestinationName}" else "前往 ${model.activeDestinationName}"
+            val title = if (model.isDemoActive) str(R.string.notif_demo_title, model.activeDestinationName) else str(R.string.notif_heading_to, model.activeDestinationName)
             val nav = model.navigation
             val body = when (nav.stateName) {
                 "navigating", "rerouting" -> buildString {
                     if (nav.instructionText.isNotEmpty()) append(nav.instructionText).append(" · ")
-                    append("剩余 ${model.remainingDistanceText} · ${model.remainingDurationText}")
-                    append(if (model.deviceReady) " · 圆屏已连接" else " · 圆屏未连接")
+                    append(str(R.string.notif_remaining, model.remainingDistanceText, model.remainingDurationText))
+                    append(if (model.deviceReady) str(R.string.notif_display_connected) else str(R.string.notif_display_disconnected))
                 }
-                "arrived" -> "已到达目的地"
-                "planning" -> "正在规划路线"
-                else -> "正在获取位置"
+                "arrived" -> str(R.string.arrived)
+                "planning" -> str(R.string.planning_route)
+                else -> str(R.string.getting_location)
             }
             return title to body
         }

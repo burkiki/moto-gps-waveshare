@@ -1,5 +1,7 @@
 package top.maler.motogps.ble
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import android.os.SystemClock
 import android.util.Log
 import kotlin.math.roundToLong
@@ -152,7 +154,7 @@ class BleProtocolEngine(
             sendHandshakeFrame(BleHandshakeStage.AWAITING_INITIAL_DEVICE_READY)
             scheduleHandshakeTimeout(BleHandshakeStage.AWAITING_INITIAL_DEVICE_READY)
         } catch (error: Exception) {
-            fail(error.message ?: "BLE v1 握手失败")
+            fail(error.message ?: str(R.string.ble_handshake_failed))
         }
     }
 
@@ -206,7 +208,7 @@ class BleProtocolEngine(
     fun onWriteComplete(success: Boolean) {
         writeInFlight = false
         if (!success) {
-            fail("圆屏写入失败，正在重新连接")
+            fail(str(R.string.ble_write_failed))
             return
         }
         flushWrites()
@@ -219,7 +221,7 @@ class BleProtocolEngine(
         val inbound = try {
             codec.pushFrame(frame, clock())
         } catch (error: Exception) {
-            fail(error.message ?: "BLE v1 数据无效")
+            fail(error.message ?: str(R.string.ble_data_invalid))
             return
         }
         lastValidDeviceFrameAtMs = clock()
@@ -255,7 +257,7 @@ class BleProtocolEngine(
                 try {
                     gate.validateProtocolSession(inbound.sessionId)
                 } catch (error: Exception) {
-                    fail(error.message ?: "BLE 握手会话编号无效")
+                    fail(error.message ?: str(R.string.ble_session_invalid))
                 }
             }
 
@@ -267,7 +269,7 @@ class BleProtocolEngine(
                 if (mapSceneDelivery.acknowledge(inbound.acknowledgedSequence, inbound.status)) {
                     trace("map acknowledged sequence=${inbound.acknowledgedSequence} status=${inbound.status}")
                     if (mapSceneDelivery.timeoutCount >= 3) {
-                        fail("周边地图连续接收失败，正在重新连接")
+                        fail(str(R.string.ble_map_receive_failed))
                         return
                     }
                     flushPendingMapScene()
@@ -301,7 +303,7 @@ class BleProtocolEngine(
         val gate = handshake
         val codec = codec
         if (gate == null || codec == null) {
-            fail("设备在握手开始前发送了状态")
+            fail(str(R.string.ble_status_before_handshake))
             return
         }
         val status = BleDeviceHandshakeStatus(
@@ -343,7 +345,7 @@ class BleProtocolEngine(
                 }
             }
         } catch (error: Exception) {
-            fail(error.message ?: "BLE v1 握手失败")
+            fail(error.message ?: str(R.string.ble_handshake_failed))
         }
     }
 
@@ -371,12 +373,12 @@ class BleProtocolEngine(
                 try {
                     sendHandshakeFrame(expectedStage)
                 } catch (error: Exception) {
-                    fail(error.message ?: "BLE v1 握手失败")
+                    fail(error.message ?: str(R.string.ble_handshake_failed))
                     return@launch
                 }
             }
             delay(1_000)
-            if (handshake?.stage == expectedStage && !protocolReady) fail("BLE v1 握手超时，正在重新连接")
+            if (handshake?.stage == expectedStage && !protocolReady) fail(str(R.string.ble_handshake_timeout))
         }
     }
 
@@ -423,7 +425,7 @@ class BleProtocolEngine(
             outbound.addFirst(head)
             busyRetries += 1
             if (busyRetries > 100) {
-                fail("圆屏蓝牙发送持续繁忙，正在重新连接")
+                fail(str(R.string.ble_busy))
                 return
             }
             scheduleWritePump(BUSY_RETRY_MS)
@@ -494,7 +496,7 @@ class BleProtocolEngine(
             flushPendingMapScene()
         } catch (error: Exception) {
             if (pendingNavigationState == null) pendingNavigationState = state
-            fail(error.message ?: "导航数据编码失败")
+            fail(error.message ?: str(R.string.ble_nav_encode_failed))
             return
         }
         if (pendingNavigationState != null) scheduleNavigationTransmit()
@@ -507,7 +509,7 @@ class BleProtocolEngine(
         try {
             send(codec.encodeMediaState(state))
         } catch (error: Exception) {
-            fail(error.message ?: "音乐数据编码失败")
+            fail(error.message ?: str(R.string.ble_music_encode_failed))
         }
     }
 
@@ -523,7 +525,7 @@ class BleProtocolEngine(
             send(frames)
             trace("map queued revision=${scene.revision} roads=${scene.input.roads.size} buildings=${scene.input.buildings.size} frames=${frames.size}")
         } catch (error: Exception) {
-            fail(error.message ?: "周边地图编码失败")
+            fail(error.message ?: str(R.string.ble_map_encode_failed))
         }
     }
 
@@ -539,13 +541,13 @@ class BleProtocolEngine(
                 val now = clock()
                 val elapsed = heartbeatClock.elapsedMs(sessionId, now) ?: return@launch
                 if (lastValidDeviceFrameAtMs > 0 && now > lastValidDeviceFrameAtMs + deviceHeartbeatTimeoutMs) {
-                    fail("设备心跳超时，正在重连")
+                    fail(str(R.string.ble_heartbeat_timeout))
                     return@launch
                 }
                 try {
                     mapSceneDelivery.expire(now)
                     if (mapSceneDelivery.timeoutCount >= 3) {
-                        fail("周边地图传输未确认，正在重新连接")
+                        fail(str(R.string.ble_map_unacked))
                         return@launch
                     }
                     send(codec.encodeHeartbeat(sessionId, elapsed,
@@ -554,7 +556,7 @@ class BleProtocolEngine(
                     flushPendingMapScene()
                     flushArtwork()
                 } catch (error: Exception) {
-                    fail(error.message ?: "心跳编码失败")
+                    fail(error.message ?: str(R.string.ble_heartbeat_encode_failed))
                     return@launch
                 }
             }
@@ -577,7 +579,7 @@ class BleProtocolEngine(
         try {
             send(codec.encodeAck(sequence, status.wireValue, commandId))
         } catch (error: Exception) {
-            fail(error.message ?: "ACK 编码失败")
+            fail(error.message ?: str(R.string.ble_ack_encode_failed))
         }
     }
 

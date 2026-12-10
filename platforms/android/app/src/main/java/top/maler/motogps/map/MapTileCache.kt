@@ -1,5 +1,7 @@
 package top.maler.motogps.map
 
+import top.maler.motogps.R
+import top.maler.motogps.core.str
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -81,7 +83,7 @@ class MapTileCache(
                 // remain reusable and an unrelated download can still proceed.
                 manifestFile.renameTo(File(root, "packs.corrupt-${UUID.randomUUID()}.json"))
                 savedPacks = emptyList()
-                recoveryNotice = "离线地图清单损坏，已保留原文件。请重新添加需要的下载区域。"
+                recoveryNotice = str(R.string.map_manifest_corrupt)
             }
         }
         tilesDirectory.listFiles()?.forEach { file ->
@@ -97,7 +99,7 @@ class MapTileCache(
 
     private fun saveManifest(packs: List<SavedPack>) {
         val data = json.encodeToString(ListSerializer(SavedPack.serializer()), packs)
-        if (packs.size > 256 || data.length > 16 * 1_024 * 1_024) throw MapException("下载区域过大，请缩小城市区域或路线范围")
+        if (packs.size > 256 || data.length > 16 * 1_024 * 1_024) throw MapException(str(R.string.map_area_too_large))
         val temporary = File(root, "packs.json.tmp")
         temporary.writeText(data)
         if (!temporary.renameTo(manifestFile)) {
@@ -136,14 +138,14 @@ class MapTileCache(
 
     private fun cachedLocked(tile: MapTileId): MapTileDocument? {
         initialize()
-        if (!tile.isValid) throw MapException("地图区域无效")
+        if (!tile.isValid) throw MapException(str(R.string.map_area_invalid))
         val file = File(tilesDirectory, tile.filename)
         if (!file.exists()) {
             recordFile(tile, null)
             return null
         }
         return try {
-            if (file.length() > MapTileDocument.MAXIMUM_BYTES) throw MapException("地图分块超过大小限制")
+            if (file.length() > MapTileDocument.MAXIMUM_BYTES) throw MapException(str(R.string.map_tile_too_large))
             MapTileDocument.decode(file.readBytes(), tile)
         } catch (_: Exception) {
             // A corrupt tile becomes a resumable missing tile, never a
@@ -169,7 +171,7 @@ class MapTileCache(
         var bulkDelayMs = 0L
         locked {
             initialize()
-            if (!tile.isValid) throw MapException("地图区域无效")
+            if (!tile.isValid) throw MapException(str(R.string.map_area_invalid))
         }
         if (!refresh) {
             cached(tile)?.let { return it }
@@ -227,7 +229,7 @@ class MapTileCache(
 
     private fun write(data: ByteArray, tile: MapTileId) {
         if (tile in pinnedTiles && pinnedBytes - (files[tile]?.size ?: 0) + data.size > packLimit) {
-            throw MapException("离线地图已达到 512 MB 上限，请删除不用的区域")
+            throw MapException(str(R.string.map_limit_reached))
         }
         val target = File(tilesDirectory, tile.filename)
         val temporary = File(tilesDirectory, "${tile.filename}.tmp")
@@ -243,13 +245,13 @@ class MapTileCache(
     suspend fun createPack(name: String, detail: String, tiles: List<MapTileId>): String = locked {
         initialize()
         val unique = tiles.toSet().sortedBy { it.filename }
-        if (unique.isEmpty() || !unique.all { it.isValid }) throw MapException("地图区域无效")
+        if (unique.isEmpty() || !unique.all { it.isValid }) throw MapException(str(R.string.map_area_invalid))
         val normalizedName = name.take(120)
         savedPacks.firstOrNull { it.name == normalizedName && it.tiles == unique }?.let { return@locked it.id }
         val allPinned = pinnedTiles + unique
-        if (allPinned.size > 40_000) throw MapException("下载区域过大，请缩小城市区域或路线范围")
+        if (allPinned.size > 40_000) throw MapException(str(R.string.map_area_too_large))
         val total = allPinned.sumOf { files[it]?.size ?: 0L }
-        if (total > packLimit) throw MapException("离线地图已达到 512 MB 上限，请删除不用的区域")
+        if (total > packLimit) throw MapException(str(R.string.map_limit_reached))
         val pack = SavedPack(UUID.randomUUID().toString(), normalizedName, detail.take(400), unique)
         saveManifest(savedPacks + pack)
         pack.id
@@ -257,7 +259,7 @@ class MapTileCache(
 
     suspend fun tiles(id: String): List<MapTileId> = locked {
         initialize()
-        savedPacks.firstOrNull { it.id == id }?.tiles ?: throw MapException("未找到这份离线地图")
+        savedPacks.firstOrNull { it.id == id }?.tiles ?: throw MapException(str(R.string.map_pack_not_found))
     }
 
     suspend fun packs(): List<MapDownloadPack> = locked {
@@ -276,7 +278,7 @@ class MapTileCache(
             MapDownloadPack(
                 id = pack.id,
                 name = pack.name,
-                detail = if (complete) pack.detail else "${pack.detail} · 已下载 ${count * 100 / pack.tiles.size}%",
+                detail = if (complete) pack.detail else str(R.string.map_downloaded_percent, pack.detail, count * 100 / pack.tiles.size),
                 byteCount = bytes,
                 tileCount = pack.tiles.size,
                 isComplete = complete,

@@ -385,4 +385,4 @@ the reproduction records are in [Known issues](KNOWN_ISSUES.en.md). When asking 
 model, the software version, the failing steps and a redacted error log; do not attach keys, a
 whole-chip backup or personal location traces.
 
-Next: [features and user manual](USER_MANUAL.en.md) · [route gateway configuration](GATEWAY_SETUP.en.md) · [back to the repository home page](../README.en.md)
+Next: [features and user manual](USER_MANUAL.en.md) · [route gateway configuration](GATEWAY_SETUP.en.md) · [back to the repository home page](../README.md)

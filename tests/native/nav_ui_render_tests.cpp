@@ -5,6 +5,7 @@
 
 #include "moto_nav_ui.h"
 #include "../../shared/nav_ui/src/map_camera.hpp"
+#include "../../shared/nav_ui/src/ui_text.hpp"
 
 #include <lvgl.h>
 
@@ -20,6 +21,7 @@
 namespace {
 
 int failures = 0;
+const auto &T = moto::ui_text::kText;  // labels in the build's display language
 
 #define CHECK(condition)                                                   \
   do {                                                                     \
@@ -583,7 +585,7 @@ void test_camera_page_controls_and_swipe() {
   CHECK(moto_nav_ui_get_page() == MOTO_UI_PAGE_CAMERA);
   const Frame ready = capture();
   CHECK(has_label("Osmo Action 5 Pro"));
-  CHECK(has_label("READY"));
+  CHECK(has_label(T.cam_ready));
   CHECK(has_label("CAMERA  76%"));
   CHECK(has_label("--:--"));
 
@@ -608,7 +610,7 @@ void test_camera_page_controls_and_swipe() {
 
   tap(233, 360);
   CHECK((actions == std::vector<CameraAction>{{true, osmo_token}}));
-  CHECK(has_label("STARTING"));
+  CHECK(has_label(T.cam_starting));
   tap(233, 360);
   CHECK(actions.size() == 1);
 
@@ -616,19 +618,19 @@ void test_camera_page_controls_and_swipe() {
   camera.elapsed_seconds = 93;
   moto_nav_ui_set_camera_state(&camera);
   CHECK(capture().hash != ready.hash);
-  CHECK(has_label("RECORDING"));
+  CHECK(has_label(T.cam_recording));
   CHECK(has_label("01:33"));
   tap(233, 360);
   CHECK(actions.size() == 2);
   if (actions.size() == 2) CHECK(actions[1] == CameraAction(false, osmo_token));
-  CHECK(has_label("STOPPING"));
+  CHECK(has_label(T.cam_stopping));
 
   constexpr uint32_t insta_token = 539U;
   camera = {"Insta360 X5", MOTO_CAMERA_STATUS_UNKNOWN, -1, UINT32_MAX, insta_token};
   moto_nav_ui_set_camera_state(&camera);
   pump();
-  CHECK(has_label("STATUS UNKNOWN"));
-  CHECK(has_label("CAMERA  --%"));
+  CHECK(has_label(T.cam_status_unknown));
+  CHECK(has_label(T.camera_battery_unknown));
   tap(159, 360);
   moto_nav_ui_set_camera_state(&camera);
   pump();
@@ -641,14 +643,14 @@ void test_camera_page_controls_and_swipe() {
 
   camera.phase = MOTO_CAMERA_IDLE_FROM_COMMAND;
   moto_nav_ui_set_camera_state(&camera);
-  CHECK(has_label("LAST: STOPPED"));
+  CHECK(has_label(T.cam_last_stopped));
   camera.phase = MOTO_CAMERA_RECORDING_FROM_COMMAND;
   camera.elapsed_seconds = 7;
   moto_nav_ui_set_camera_state(&camera);
-  CHECK(has_label("LAST: STARTED"));
+  CHECK(has_label(T.cam_last_started));
   CHECK(has_label("00:07"));
   pump(1'410);
-  CHECK(has_label("DISCONNECTED"));
+  CHECK(has_label(T.cam_disconnected));
   tap(159, 360);
   CHECK(actions == expected);
   moto_nav_ui_set_camera_state(nullptr);
